@@ -1,0 +1,36 @@
+﻿{
+    "id":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "name":  "FootLeague - Cúp Kết Nối 2026",
+    "teams":  4,
+    "matches":  12,
+    "standings":  [
+                      {
+                          "rank":  1,
+                          "teamName":  "Thanh Niên FC",
+                          "played":  1,
+                          "goalDifference":  2,
+                          "points":  3
+                      },
+                      {
+                          "rank":  2,
+                          "teamName":  "Thủ Dầu Một United",
+                          "played":  1,
+                          "goalDifference":  0,
+                          "points":  1
+                      },
+                      {
+                          "rank":  2,
+                          "teamName":  "Bắc Sơn FC",
+                          "played":  1,
+                          "goalDifference":  0,
+                          "points":  1
+                      },
+                      {
+                          "rank":  4,
+                          "teamName":  "Đại Học Xanh",
+                          "played":  1,
+                          "goalDifference":  -2,
+                          "points":  0
+                      }
+                  ]
+}

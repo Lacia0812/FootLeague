@@ -1,0 +1,15 @@
+{
+    "device":  "emulator-5554",
+    "leagueId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "finalScreen":  "Trang chủ",
+    "activeRole":  "BTC",
+    "api":  "http://10.0.2.2:5080",
+    "verified":  [
+                     "Tìm giải FootLeague",
+                     "Trang giải hiển thị API thật",
+                     "Mở trận và bảng xếp hạng từ chi tiết trận",
+                     "Cúp hiển thị nhánh và nhà vô địch",
+                     "HLV mở hồ sơ đội của giải",
+                     "BTC mở quản lý từ trang giải"
+                 ]
+}

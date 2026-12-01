@@ -1,0 +1,15 @@
+﻿{
+    "groups10":  "0e94b1aa-2cde-4124-b278-f6f311ba66ab",
+    "cup4":  "57630af7-9050-4597-aabc-3c95c43286d1",
+    "cases":  [
+                  "5teams4matches",
+                  "4teams5matches penalties",
+                  "10teams20+3 recorded ties",
+                  "idempotency",
+                  "correction rollback",
+                  "HLV403 otherBTC403",
+                  "legacy schedule/table"
+              ],
+    "cup5":  "896afd34-eb90-459b-aa96-92e7cd63de20",
+    "passed":  true
+}

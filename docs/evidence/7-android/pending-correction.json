@@ -1,0 +1,211 @@
+﻿{
+    "state":  {
+                  "options":  {
+                                  "legs":  1,
+                                  "finalSingle":  true,
+                                  "extraTime":  false,
+                                  "groupCount":  2,
+                                  "qualifyPerGroup":  1
+                              },
+                  "seeds":  [
+                                "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                                "5634a99b-470e-4254-b31c-b4198a345653",
+                                "65d0d52f-6137-4279-b0b6-41cd2610cbea"
+                            ],
+                  "groups":  [
+                                 {
+                                     "name":  "Bảng 1",
+                                     "teams":  [
+                                                   "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                                   "65d0d52f-6137-4279-b0b6-41cd2610cbea"
+                                               ],
+                                     "matches":  [
+                                                     {
+                                                         "id":  "0430e6a6-3028-494e-aaa6-78d6a3629eb6",
+                                                         "home":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                                         "away":  "65d0d52f-6137-4279-b0b6-41cd2610cbea",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     }
+                                                 ],
+                                     "decision":  [
+                                                      "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                                      "65d0d52f-6137-4279-b0b6-41cd2610cbea"
+                                                  ],
+                                     "decisionReason":  "Bo sung phan xu sau sua ty so",
+                                     "decidedBy":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                     "decidedAt":  "2026-11-30T09:30:21.6579821+00:00",
+                                     "decisionHistory":  [
+                                                             {
+                                                                 "order":  [
+                                                                               "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                                                               "65d0d52f-6137-4279-b0b6-41cd2610cbea"
+                                                                           ],
+                                                                 "reason":  "Bo sung phan xu sau sua ty so",
+                                                                 "actor":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                                                 "at":  "2026-11-30T09:30:21.6579821+00:00"
+                                                             }
+                                                         ]
+                                 },
+                                 {
+                                     "name":  "Bảng 2",
+                                     "teams":  [
+                                                   "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                                                   "5634a99b-470e-4254-b31c-b4198a345653"
+                                               ],
+                                     "matches":  [
+                                                     {
+                                                         "id":  "3a47e669-26bf-4f90-aa11-20a6942bc976",
+                                                         "home":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                                                         "away":  "5634a99b-470e-4254-b31c-b4198a345653",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  1,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     }
+                                                 ],
+                                     "decision":  null,
+                                     "decisionReason":  null,
+                                     "decidedBy":  null,
+                                     "decidedAt":  null,
+                                     "decisionHistory":  [
+
+                                                         ]
+                                 }
+                             ],
+                  "nodes":  [
+                                {
+                                    "round":  1,
+                                    "position":  0,
+                                    "homeSource":  "Hạng 1 Bảng 1",
+                                    "awaySource":  "Hạng 1 Bảng 2",
+                                    "home":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                    "away":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                                    "winner":  null,
+                                    "resolved":  false,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "f6e413f9-3b87-489b-ae6f-2e6d74cd3251",
+                                                        "home":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                                                        "away":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                                                        "leg":  1,
+                                                        "round":  1,
+                                                        "score":  null
+                                                    }
+                                                ]
+                                }
+                            ],
+                  "champion":  null,
+                  "qualificationPending":  false
+              },
+    "teams":  [
+                  {
+                      "id":  "5634a99b-470e-4254-b31c-b4198a345653",
+                      "name":  "Doi 1 - Cup 4"
+                  },
+                  {
+                      "id":  "65d0d52f-6137-4279-b0b6-41cd2610cbea",
+                      "name":  "Doi 2 - Cup 4"
+                  },
+                  {
+                      "id":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                      "name":  "Doi 3 - Cup 4"
+                  },
+                  {
+                      "id":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                      "name":  "Doi 4 - Cup 4"
+                  }
+              ],
+    "approvedTeams":  [
+                          {
+                              "id":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                              "name":  "Doi 3 - Cup 4"
+                          },
+                          {
+                              "id":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                              "name":  "Doi 4 - Cup 4"
+                          },
+                          {
+                              "id":  "5634a99b-470e-4254-b31c-b4198a345653",
+                              "name":  "Doi 1 - Cup 4"
+                          },
+                          {
+                              "id":  "65d0d52f-6137-4279-b0b6-41cd2610cbea",
+                              "name":  "Doi 2 - Cup 4"
+                          }
+                      ],
+    "canManage":  true,
+    "tables":  [
+                   [
+                       {
+                           "rank":  1,
+                           "teamId":  "0fd95271-563b-4013-8cb1-0a330df8406e",
+                           "teamName":  "Doi 3 - Cup 4",
+                           "played":  1,
+                           "won":  0,
+                           "drawn":  1,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  1
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "65d0d52f-6137-4279-b0b6-41cd2610cbea",
+                           "teamName":  "Doi 2 - Cup 4",
+                           "played":  1,
+                           "won":  0,
+                           "drawn":  1,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  1
+                       }
+                   ],
+                   [
+                       {
+                           "rank":  1,
+                           "teamId":  "49f7f005-6ef6-42b6-8031-20d7a88b8c04",
+                           "teamName":  "Doi 4 - Cup 4",
+                           "played":  1,
+                           "won":  1,
+                           "drawn":  0,
+                           "lost":  0,
+                           "goalsFor":  1,
+                           "goalsAgainst":  0,
+                           "goalDifference":  1,
+                           "points":  3
+                       },
+                       {
+                           "rank":  2,
+                           "teamId":  "5634a99b-470e-4254-b31c-b4198a345653",
+                           "teamName":  "Doi 1 - Cup 4",
+                           "played":  1,
+                           "won":  0,
+                           "drawn":  0,
+                           "lost":  1,
+                           "goalsFor":  0,
+                           "goalsAgainst":  1,
+                           "goalDifference":  -1,
+                           "points":  0
+                       }
+                   ]
+               ]
+}

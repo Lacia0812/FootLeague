@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "base": "http://localhost:3000",
+  "leagueId": "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+  "matchId": "77de1852-1077-41ac-89f0-8f4789c7c3cf",
+  "score": {
+    "home": 4,
+    "away": 2
+  },
+  "checks": [
+    "guest search league schedule standings",
+    "guest bracket",
+    "BTC score edit",
+    "guest refresh new score",
+    "HLV own roster11 read only",
+    "desktop/mobile responsive no overflow",
+    "direct league URL"
+  ],
+  "pageErrors": []
+}

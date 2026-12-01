@@ -1,0 +1,290 @@
+﻿{
+    "id":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "name":  "FootLeague - Cúp Kết Nối 2026",
+    "formatCode":  "DOUBLE_ROUND_ROBIN",
+    "status":  "ONGOING",
+    "startsOn":  "2026-12-01",
+    "endsOn":  "2026-12-31",
+    "teamCount":  4,
+    "publishedAt":  "2026-12-01T08:12:26.89463+00:00",
+    "teams":  [
+                  {
+                      "id":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                      "name":  "Bắc Sơn FC",
+                      "logoUrl":  null
+                  },
+                  {
+                      "id":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                      "name":  "Đại Học Xanh",
+                      "logoUrl":  null
+                  },
+                  {
+                      "id":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                      "name":  "Thanh Niên FC",
+                      "logoUrl":  null
+                  },
+                  {
+                      "id":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                      "name":  "Thủ Dầu Một United",
+                      "logoUrl":  null
+                  }
+              ],
+    "matches":  [
+                    {
+                        "id":  "77de1852-1077-41ac-89f0-8f4789c7c3cf",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "homeName":  "Thanh Niên FC",
+                        "awayId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "awayName":  "Đại Học Xanh",
+                        "round":  1,
+                        "leg":  1,
+                        "score":  {
+                                      "home":  3,
+                                      "away":  1,
+                                      "extraHome":  null,
+                                      "extraAway":  null,
+                                      "penaltyHome":  null,
+                                      "penaltyAway":  null
+                                  },
+                        "startsAt":  "2026-12-02T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "9875a28d-bc57-4818-8631-968f1f8f24ea",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "homeName":  "Thủ Dầu Một United",
+                        "awayId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "awayName":  "Bắc Sơn FC",
+                        "round":  1,
+                        "leg":  1,
+                        "score":  {
+                                      "home":  0,
+                                      "away":  0,
+                                      "extraHome":  null,
+                                      "extraAway":  null,
+                                      "penaltyHome":  null,
+                                      "penaltyAway":  null
+                                  },
+                        "startsAt":  "2026-12-02T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "7546c40e-e578-451d-9334-dced0377f4ad",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "homeName":  "Thủ Dầu Một United",
+                        "awayId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "awayName":  "Đại Học Xanh",
+                        "round":  2,
+                        "leg":  1,
+                        "score":  null,
+                        "startsAt":  "2026-12-03T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "7929e609-cd51-4ef0-8765-39adb65c509a",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "homeName":  "Bắc Sơn FC",
+                        "awayId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "awayName":  "Thanh Niên FC",
+                        "round":  2,
+                        "leg":  1,
+                        "score":  null,
+                        "startsAt":  "2026-12-03T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "3d7502d5-b50f-4194-910a-841a0c978c23",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "homeName":  "Thanh Niên FC",
+                        "awayId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "awayName":  "Thủ Dầu Một United",
+                        "round":  3,
+                        "leg":  1,
+                        "score":  null,
+                        "startsAt":  "2026-12-04T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "e30b8bdf-7e94-4d44-9eeb-b4676c6c75c2",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "homeName":  "Bắc Sơn FC",
+                        "awayId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "awayName":  "Đại Học Xanh",
+                        "round":  3,
+                        "leg":  1,
+                        "score":  null,
+                        "startsAt":  "2026-12-04T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "11a36865-0b46-4875-bc6c-7df8d27e6358",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "homeName":  "Bắc Sơn FC",
+                        "awayId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "awayName":  "Thủ Dầu Một United",
+                        "round":  4,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-05T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "be0b8a9c-313d-4596-948e-85fa1c9a344a",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "homeName":  "Đại Học Xanh",
+                        "awayId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "awayName":  "Thanh Niên FC",
+                        "round":  4,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-05T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "515b9554-aef5-42db-b482-ee107ae0cf17",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "homeName":  "Thanh Niên FC",
+                        "awayId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "awayName":  "Bắc Sơn FC",
+                        "round":  5,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-06T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "8e7ad231-7742-415f-aeea-56ba1f77aa01",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "homeName":  "Đại Học Xanh",
+                        "awayId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "awayName":  "Thủ Dầu Một United",
+                        "round":  5,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-06T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "007fd196-7c74-4193-9c83-d2bfd43bf795",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                        "homeName":  "Thủ Dầu Một United",
+                        "awayId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                        "awayName":  "Thanh Niên FC",
+                        "round":  6,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-07T10:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    },
+                    {
+                        "id":  "2bea4ecd-9dc0-4f10-ac53-e88b02b49b2d",
+                        "competitionId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+                        "competitionName":  "FootLeague - Cúp Kết Nối 2026",
+                        "homeId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                        "homeName":  "Đại Học Xanh",
+                        "awayId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                        "awayName":  "Bắc Sơn FC",
+                        "round":  6,
+                        "leg":  2,
+                        "score":  null,
+                        "startsAt":  "2026-12-07T12:30:00+00:00",
+                        "venue":  "Sân FootLeague - Bình Dương",
+                        "group":  null
+                    }
+                ],
+    "standings":  [
+                      {
+                          "rank":  1,
+                          "teamId":  "0e31f1c6-903b-45b2-9183-15284e412b5c",
+                          "teamName":  "Thanh Niên FC",
+                          "played":  1,
+                          "won":  1,
+                          "drawn":  0,
+                          "lost":  0,
+                          "goalsFor":  3,
+                          "goalsAgainst":  1,
+                          "goalDifference":  2,
+                          "points":  3
+                      },
+                      {
+                          "rank":  2,
+                          "teamId":  "57160c29-b58a-4741-b4c5-c2aada84002d",
+                          "teamName":  "Thủ Dầu Một United",
+                          "played":  1,
+                          "won":  0,
+                          "drawn":  1,
+                          "lost":  0,
+                          "goalsFor":  0,
+                          "goalsAgainst":  0,
+                          "goalDifference":  0,
+                          "points":  1
+                      },
+                      {
+                          "rank":  2,
+                          "teamId":  "83070e47-7c0d-47e1-ad15-659388db0dd9",
+                          "teamName":  "Bắc Sơn FC",
+                          "played":  1,
+                          "won":  0,
+                          "drawn":  1,
+                          "lost":  0,
+                          "goalsFor":  0,
+                          "goalsAgainst":  0,
+                          "goalDifference":  0,
+                          "points":  1
+                      },
+                      {
+                          "rank":  4,
+                          "teamId":  "d716cfdb-b5f2-4f75-b686-5992921723c4",
+                          "teamName":  "Đại Học Xanh",
+                          "played":  1,
+                          "won":  0,
+                          "drawn":  0,
+                          "lost":  1,
+                          "goalsFor":  1,
+                          "goalsAgainst":  3,
+                          "goalDifference":  -2,
+                          "points":  0
+                      }
+                  ],
+    "groups":  [
+
+               ],
+    "bracket":  [
+
+                ],
+    "champion":  null,
+    "coverUrl":  null
+}

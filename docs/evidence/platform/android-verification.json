@@ -1,0 +1,15 @@
+{
+    "notRepeated":  [
+                        "Native score editing and guest refresh end-to-end; verified on web only"
+                    ],
+    "device":  "emulator-5554",
+    "leagueId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "finalScreen":  "Trang chủ",
+    "app":  "vn.footleague.footleague_mobile",
+    "verified":  [
+                     "Public Home loaded real API data",
+                     "Public league overview displayed 4-2 and 0-0",
+                     "BTC login and manage league entry",
+                     "HLV login and My Team displayed four approved rosters with 11 players each"
+                 ]
+}

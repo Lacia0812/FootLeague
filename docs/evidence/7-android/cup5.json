@@ -1,0 +1,219 @@
+﻿{
+    "state":  {
+                  "options":  {
+                                  "legs":  1,
+                                  "finalSingle":  true,
+                                  "extraTime":  false,
+                                  "groupCount":  2,
+                                  "qualifyPerGroup":  2
+                              },
+                  "seeds":  [
+                                "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                                "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                "eccd0503-b999-4a30-b306-686b89df7eef"
+                            ],
+                  "groups":  [
+
+                             ],
+                  "nodes":  [
+                                {
+                                    "round":  1,
+                                    "position":  0,
+                                    "homeSource":  "Hạt giống 1",
+                                    "awaySource":  "Miễn đấu",
+                                    "home":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "away":  null,
+                                    "winner":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "resolved":  true,
+                                    "matches":  [
+
+                                                ]
+                                },
+                                {
+                                    "round":  1,
+                                    "position":  1,
+                                    "homeSource":  "Hạt giống 4",
+                                    "awaySource":  "Hạt giống 5",
+                                    "home":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                    "away":  "eccd0503-b999-4a30-b306-686b89df7eef",
+                                    "winner":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "748af3e1-9804-4dad-9ff4-b5b29b9f6e40",
+                                                        "home":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                                        "away":  "eccd0503-b999-4a30-b306-686b89df7eef",
+                                                        "leg":  1,
+                                                        "round":  1,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                },
+                                {
+                                    "round":  1,
+                                    "position":  2,
+                                    "homeSource":  "Hạt giống 2",
+                                    "awaySource":  "Miễn đấu",
+                                    "home":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                    "away":  null,
+                                    "winner":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                    "resolved":  true,
+                                    "matches":  [
+
+                                                ]
+                                },
+                                {
+                                    "round":  1,
+                                    "position":  3,
+                                    "homeSource":  "Hạt giống 3",
+                                    "awaySource":  "Miễn đấu",
+                                    "home":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                                    "away":  null,
+                                    "winner":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                                    "resolved":  true,
+                                    "matches":  [
+
+                                                ]
+                                },
+                                {
+                                    "round":  2,
+                                    "position":  0,
+                                    "homeSource":  "Thắng R1/1",
+                                    "awaySource":  "Thắng R1/2",
+                                    "home":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "away":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                    "winner":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "0141c194-dcd1-4ebd-b4e0-b1379d149f5b",
+                                                        "home":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                                        "away":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                                                        "leg":  1,
+                                                        "round":  2,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                },
+                                {
+                                    "round":  2,
+                                    "position":  1,
+                                    "homeSource":  "Thắng R1/3",
+                                    "awaySource":  "Thắng R1/4",
+                                    "home":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                    "away":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                                    "winner":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "ead4dd44-7fa1-4577-b107-1ca49d70bfc0",
+                                                        "home":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                                        "away":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                                                        "leg":  1,
+                                                        "round":  2,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                },
+                                {
+                                    "round":  3,
+                                    "position":  0,
+                                    "homeSource":  "Thắng R2/1",
+                                    "awaySource":  "Thắng R2/2",
+                                    "home":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "away":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                    "winner":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "79ac1b39-2dd9-49c1-b1fd-5d46027ee57e",
+                                                        "home":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                                                        "away":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                                                        "leg":  1,
+                                                        "round":  3,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                }
+                            ],
+                  "champion":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8"
+              },
+    "teams":  [
+                  {
+                      "id":  "eccd0503-b999-4a30-b306-686b89df7eef",
+                      "name":  "Doi 1 - Cup 5"
+                  },
+                  {
+                      "id":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                      "name":  "Doi 2 - Cup 5"
+                  },
+                  {
+                      "id":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                      "name":  "Doi 3 - Cup 5"
+                  },
+                  {
+                      "id":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                      "name":  "Doi 4 - Cup 5"
+                  },
+                  {
+                      "id":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                      "name":  "Doi 5 - Cup 5"
+                  }
+              ],
+    "approvedTeams":  [
+                          {
+                              "id":  "20dc53cb-d935-4265-b2bb-68f9d2cc39e8",
+                              "name":  "Doi 2 - Cup 5"
+                          },
+                          {
+                              "id":  "3b0d6b61-8bcf-4545-98fc-89788279f795",
+                              "name":  "Doi 4 - Cup 5"
+                          },
+                          {
+                              "id":  "b03125fb-aebb-468f-8fe6-cf995b4fd37c",
+                              "name":  "Doi 3 - Cup 5"
+                          },
+                          {
+                              "id":  "b365dbe1-28ab-4173-8cd6-8533fa794ee3",
+                              "name":  "Doi 5 - Cup 5"
+                          },
+                          {
+                              "id":  "eccd0503-b999-4a30-b306-686b89df7eef",
+                              "name":  "Doi 1 - Cup 5"
+                          }
+                      ],
+    "canManage":  true,
+    "tables":  [
+
+               ]
+}

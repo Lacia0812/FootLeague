@@ -1,0 +1,23 @@
+{
+    "finalScreen":  "Trang chủ",
+    "device":  "emulator-5554",
+    "verified":  [
+                     "Home real API featured competition and upcoming matches",
+                     "Guest league overview -\u003e schedule -\u003e standings",
+                     "4 teams and 12 matches",
+                     "Scores 4-2 and 0-0; points 3,1,1,0 match API",
+                     "BTC manage action from scoped league",
+                     "HLV My Team action; no organizer action; four approved rosters of 11"
+                 ],
+    "activeRole":  "HLV",
+    "avd":  "FootLeague_API_34",
+    "leagueId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "api":  "http://10.0.2.2:5080",
+    "tests":  {
+                  "analyze":  "No issues found",
+                  "finalFocusedPassed":  6,
+                  "apk":  "debug build and install succeeded",
+                  "regressionPassed":  36,
+                  "regressionSkipped":  1
+              }
+}

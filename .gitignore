@@ -1,0 +1,49 @@
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Operating system and editors
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+
+# .NET
+**/bin/
+**/obj/
+
+# Logs and coverage
+*.log
+coverage/
+TestResults/
+
+# Local infrastructure data
+infra/data/
+backups/
+
+# Flutter and Dart
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/build/
+
+# Android signing material
+*.jks
+*.keystore
+key.properties
+
+# Machine-specific agent/editor settings
+/.codex/
+/.vscode/
+
+# Dependencies and generated packages
+**/node_modules/
+*.apk
+*.aab
+*.pfx
+*.p12
+*.pem
+
+# Raw Android UI dumps; screenshots and verification reports are retained
+**/docs/evidence/**/*.xml

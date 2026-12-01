@@ -1,0 +1,33 @@
+{
+  "device": "emulator-5554",
+  "package": "vn.footleague.footleague_mobile",
+  "league": "Demo Android 6.3 - 4 doi",
+  "match": {
+    "homeTeamName": "Hổ Vàng",
+    "awayTeamName": "Sư Tử",
+    "homeScore": 2,
+    "awayScore": 1
+  },
+  "btcFlow": {
+    "login": "PASS",
+    "scheduleAction": "Sửa kết quả",
+    "enteredScores": "2-1",
+    "savedAndRefreshedSchedule": true,
+    "scheduleXml": "docs/evidence/6.5-android/07-btc-schedule-after-save.xml"
+  },
+  "hlvFlow": {
+    "switchedAccount": true,
+    "login": "PASS",
+    "scheduleAction": "Xem kết quả",
+    "freshResultReadOnly": {
+      "statusLabel": "Tỉ số đã lưu: 2 - 1",
+      "readOnlyNotice": "Chế độ chỉ xem. Chỉ Ban tổ chức mới có quyền cập nhật tỉ số.",
+      "editTextCount": 0,
+      "saveButtonPresent": false
+    },
+    "screenshot": "docs/evidence/6.5-android/hlv-result.png",
+    "xml": "docs/evidence/6.5-android/hlv-result.xml"
+  },
+  "appKeptOpenOn": "HLV Kết quả trận đấu (Hổ Vàng 2 - 1 Sư Tử)",
+  "passed": true
+}

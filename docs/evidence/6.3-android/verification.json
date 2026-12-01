@@ -1,0 +1,14 @@
+﻿{
+    "hlvAllPairingsMatchApi":  true,
+    "fixtureIdsUnchanged":  true,
+    "btcReopenedAllPairingsMatchApi":  true,
+    "hlvCreateButtonAbsent":  true,
+    "hlvApiCanGenerate":  false,
+    "hlvEmail":  "hlv.android63@footleague.test",
+    "competitionId":  "ed78e78c-a0b4-4091-ab72-0796c8ca326c",
+    "fixtureCount":  12,
+    "device":  "emulator-5554",
+    "roundCount":  6,
+    "btcCreatedOnAndroid":  true,
+    "btcForceStoppedAndReopenedFromIcon":  true
+}

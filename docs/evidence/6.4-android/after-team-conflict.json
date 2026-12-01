@@ -1,0 +1,174 @@
+﻿{
+    "generated":  true,
+    "canGenerate":  true,
+    "canAssign":  true,
+    "approvedTeams":  [
+                          {
+                              "id":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                              "name":  "Hổ Vàng"
+                          },
+                          {
+                              "id":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                              "name":  "Rồng Đỏ"
+                          },
+                          {
+                              "id":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                              "name":  "Sư Tử"
+                          },
+                          {
+                              "id":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                              "name":  "Đại Bàng"
+                          }
+                      ],
+    "teamCount":  4,
+    "rounds":  [
+                   {
+                       "number":  1,
+                       "leg":  1,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "83a5fcfb-171f-4f42-9294-d6a501ff81e4",
+                                           "homeTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "awayTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "homeTeamName":  "Hổ Vàng",
+                                           "awayTeamName":  "Sư Tử",
+                                           "assignment":  {
+                                                              "venueName":  "SanA-TDMU",
+                                                              "localDate":  "2027-01-10",
+                                                              "localTime":  "16:30"
+                                                          }
+                                       },
+                                       {
+                                           "id":  "b8f8308d-7a37-4654-b879-1d201ef0de81",
+                                           "homeTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "awayTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "homeTeamName":  "Rồng Đỏ",
+                                           "awayTeamName":  "Đại Bàng",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   },
+                   {
+                       "number":  2,
+                       "leg":  1,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "9e0fb907-5a8d-4b66-bbdc-e4c91bb3f225",
+                                           "homeTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "awayTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "homeTeamName":  "Đại Bàng",
+                                           "awayTeamName":  "Hổ Vàng",
+                                           "assignment":  null
+                                       },
+                                       {
+                                           "id":  "c70b0b60-de5e-4160-901f-959a119768ec",
+                                           "homeTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "awayTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "homeTeamName":  "Rồng Đỏ",
+                                           "awayTeamName":  "Sư Tử",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   },
+                   {
+                       "number":  3,
+                       "leg":  1,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "057134d1-33cd-47b1-8c34-90c9da6c2e8d",
+                                           "homeTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "awayTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "homeTeamName":  "Hổ Vàng",
+                                           "awayTeamName":  "Rồng Đỏ",
+                                           "assignment":  null
+                                       },
+                                       {
+                                           "id":  "7aa50dfd-a29f-4db0-abff-debf54cba2ff",
+                                           "homeTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "awayTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "homeTeamName":  "Đại Bàng",
+                                           "awayTeamName":  "Sư Tử",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   },
+                   {
+                       "number":  4,
+                       "leg":  2,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "170820d2-454d-438d-8369-1f7bb8f5ac33",
+                                           "homeTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "awayTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "homeTeamName":  "Đại Bàng",
+                                           "awayTeamName":  "Rồng Đỏ",
+                                           "assignment":  null
+                                       },
+                                       {
+                                           "id":  "6b28052e-e37b-4b88-a3ef-95dd0f3660d8",
+                                           "homeTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "awayTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "homeTeamName":  "Sư Tử",
+                                           "awayTeamName":  "Hổ Vàng",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   },
+                   {
+                       "number":  5,
+                       "leg":  2,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "70650a23-80ae-45bc-9aad-9428cd6927a1",
+                                           "homeTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "awayTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "homeTeamName":  "Sư Tử",
+                                           "awayTeamName":  "Rồng Đỏ",
+                                           "assignment":  null
+                                       },
+                                       {
+                                           "id":  "ea4a3dd2-8124-448e-8f85-a927cb50d35c",
+                                           "homeTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "awayTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "homeTeamName":  "Hổ Vàng",
+                                           "awayTeamName":  "Đại Bàng",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   },
+                   {
+                       "number":  6,
+                       "leg":  2,
+                       "byeTeamId":  null,
+                       "byeTeamName":  null,
+                       "matches":  [
+                                       {
+                                           "id":  "49c26d17-b157-433c-a99b-8dc698059c13",
+                                           "homeTeamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                           "awayTeamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                           "homeTeamName":  "Sư Tử",
+                                           "awayTeamName":  "Đại Bàng",
+                                           "assignment":  null
+                                       },
+                                       {
+                                           "id":  "53e1c418-f8a8-4de0-b8d8-a00ba77de570",
+                                           "homeTeamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                           "awayTeamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                           "homeTeamName":  "Rồng Đỏ",
+                                           "awayTeamName":  "Hổ Vàng",
+                                           "assignment":  null
+                                       }
+                                   ]
+                   }
+               ]
+}

@@ -1,0 +1,435 @@
+﻿{
+    "passed":  true,
+    "final":  {
+                  "pointsForWin":  3,
+                  "pointsForDraw":  1,
+                  "pointsForLoss":  0,
+                  "tiebreakers":  [
+                                      {
+                                          "criterionCode":  "GOAL_DIFFERENCE",
+                                          "direction":  "DESC"
+                                      },
+                                      {
+                                          "criterionCode":  "GOALS_FOR",
+                                          "direction":  "DESC"
+                                      }
+                                  ],
+                  "rows":  [
+                               {
+                                   "rank":  1,
+                                   "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                   "teamName":  "Hổ Vàng",
+                                   "played":  1,
+                                   "won":  1,
+                                   "drawn":  0,
+                                   "lost":  0,
+                                   "goalsFor":  2,
+                                   "goalsAgainst":  1,
+                                   "goalDifference":  1,
+                                   "points":  3
+                               },
+                               {
+                                   "rank":  1,
+                                   "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                   "teamName":  "Rồng Đỏ",
+                                   "played":  1,
+                                   "won":  1,
+                                   "drawn":  0,
+                                   "lost":  0,
+                                   "goalsFor":  2,
+                                   "goalsAgainst":  1,
+                                   "goalDifference":  1,
+                                   "points":  3
+                               },
+                               {
+                                   "rank":  3,
+                                   "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                   "teamName":  "Đại Bàng",
+                                   "played":  1,
+                                   "won":  0,
+                                   "drawn":  0,
+                                   "lost":  1,
+                                   "goalsFor":  1,
+                                   "goalsAgainst":  2,
+                                   "goalDifference":  -1,
+                                   "points":  0
+                               },
+                               {
+                                   "rank":  3,
+                                   "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                   "teamName":  "Sư Tử",
+                                   "played":  1,
+                                   "won":  0,
+                                   "drawn":  0,
+                                   "lost":  1,
+                                   "goalsFor":  1,
+                                   "goalsAgainst":  2,
+                                   "goalDifference":  -1,
+                                   "points":  0
+                               }
+                           ]
+              },
+    "steps":  [
+                  {
+                      "data":  {
+                                   "pointsForWin":  3,
+                                   "pointsForDraw":  1,
+                                   "pointsForLoss":  0,
+                                   "tiebreakers":  [
+                                                       {
+                                                           "criterionCode":  "GOAL_DIFFERENCE",
+                                                           "direction":  "DESC"
+                                                       },
+                                                       {
+                                                           "criterionCode":  "GOALS_FOR",
+                                                           "direction":  "DESC"
+                                                       }
+                                                   ],
+                                   "rows":  [
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                                    "teamName":  "Hổ Vàng",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                                    "teamName":  "Rồng Đỏ",
+                                                    "played":  0,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  0,
+                                                    "goalsAgainst":  0,
+                                                    "goalDifference":  0,
+                                                    "points":  0
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                                    "teamName":  "Đại Bàng",
+                                                    "played":  0,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  0,
+                                                    "goalsAgainst":  0,
+                                                    "goalDifference":  0,
+                                                    "points":  0
+                                                },
+                                                {
+                                                    "rank":  4,
+                                                    "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                                    "teamName":  "Sư Tử",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                }
+                                            ]
+                               },
+                      "step":  "unplayed"
+                  },
+                  {
+                      "data":  {
+                                   "pointsForWin":  3,
+                                   "pointsForDraw":  1,
+                                   "pointsForLoss":  0,
+                                   "tiebreakers":  [
+                                                       {
+                                                           "criterionCode":  "GOAL_DIFFERENCE",
+                                                           "direction":  "DESC"
+                                                       },
+                                                       {
+                                                           "criterionCode":  "GOALS_FOR",
+                                                           "direction":  "DESC"
+                                                       }
+                                                   ],
+                                   "rows":  [
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                                    "teamName":  "Hổ Vàng",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                                    "teamName":  "Rồng Đỏ",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  1,
+                                                    "lost":  0,
+                                                    "goalsFor":  0,
+                                                    "goalsAgainst":  0,
+                                                    "goalDifference":  0,
+                                                    "points":  1
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                                    "teamName":  "Đại Bàng",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  1,
+                                                    "lost":  0,
+                                                    "goalsFor":  0,
+                                                    "goalsAgainst":  0,
+                                                    "goalDifference":  0,
+                                                    "points":  1
+                                                },
+                                                {
+                                                    "rank":  4,
+                                                    "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                                    "teamName":  "Sư Tử",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                }
+                                            ]
+                               },
+                      "step":  "draw"
+                  },
+                  {
+                      "data":  {
+                                   "pointsForWin":  3,
+                                   "pointsForDraw":  1,
+                                   "pointsForLoss":  0,
+                                   "tiebreakers":  [
+                                                       {
+                                                           "criterionCode":  "GOAL_DIFFERENCE",
+                                                           "direction":  "DESC"
+                                                       },
+                                                       {
+                                                           "criterionCode":  "GOALS_FOR",
+                                                           "direction":  "DESC"
+                                                       }
+                                                   ],
+                                   "rows":  [
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                                    "teamName":  "Hổ Vàng",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                                    "teamName":  "Rồng Đỏ",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  3,
+                                                    "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                                    "teamName":  "Đại Bàng",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                },
+                                                {
+                                                    "rank":  3,
+                                                    "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                                    "teamName":  "Sư Tử",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                }
+                                            ]
+                               },
+                      "step":  "edited"
+                  },
+                  {
+                      "data":  {
+                                   "pointsForWin":  3,
+                                   "pointsForDraw":  1,
+                                   "pointsForLoss":  0,
+                                   "tiebreakers":  [
+                                                       {
+                                                           "criterionCode":  "GOAL_DIFFERENCE",
+                                                           "direction":  "DESC"
+                                                       },
+                                                       {
+                                                           "criterionCode":  "GOALS_FOR",
+                                                           "direction":  "DESC"
+                                                       }
+                                                   ],
+                                   "rows":  [
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                                    "teamName":  "Rồng Đỏ",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  3,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                                    "teamName":  "Hổ Vàng",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  3,
+                                                    "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                                    "teamName":  "Đại Bàng",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  3,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                },
+                                                {
+                                                    "rank":  4,
+                                                    "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                                    "teamName":  "Sư Tử",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                }
+                                            ]
+                               },
+                      "step":  "goals_for_tiebreak"
+                  },
+                  {
+                      "data":  {
+                                   "pointsForWin":  3,
+                                   "pointsForDraw":  1,
+                                   "pointsForLoss":  0,
+                                   "tiebreakers":  [
+                                                       {
+                                                           "criterionCode":  "GOAL_DIFFERENCE",
+                                                           "direction":  "DESC"
+                                                       },
+                                                       {
+                                                           "criterionCode":  "GOALS_FOR",
+                                                           "direction":  "DESC"
+                                                       }
+                                                   ],
+                                   "rows":  [
+                                                {
+                                                    "rank":  1,
+                                                    "teamId":  "af3bb888-1d37-48b3-b218-70c6d3137ee8",
+                                                    "teamName":  "Rồng Đỏ",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  4,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  3,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  2,
+                                                    "teamId":  "6548d6f5-ef10-4b61-9364-00bccf6f536c",
+                                                    "teamName":  "Hổ Vàng",
+                                                    "played":  1,
+                                                    "won":  1,
+                                                    "drawn":  0,
+                                                    "lost":  0,
+                                                    "goalsFor":  2,
+                                                    "goalsAgainst":  1,
+                                                    "goalDifference":  1,
+                                                    "points":  3
+                                                },
+                                                {
+                                                    "rank":  3,
+                                                    "teamId":  "f65a5ace-b072-4e60-8c36-b8f130d5fe4c",
+                                                    "teamName":  "Sư Tử",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  2,
+                                                    "goalDifference":  -1,
+                                                    "points":  0
+                                                },
+                                                {
+                                                    "rank":  4,
+                                                    "teamId":  "cc4e10a4-396e-4d17-8704-0c63fc2680d7",
+                                                    "teamName":  "Đại Bàng",
+                                                    "played":  1,
+                                                    "won":  0,
+                                                    "drawn":  0,
+                                                    "lost":  1,
+                                                    "goalsFor":  1,
+                                                    "goalsAgainst":  4,
+                                                    "goalDifference":  -3,
+                                                    "points":  0
+                                                }
+                                            ]
+                               },
+                      "step":  "goal_difference"
+                  }
+              ],
+    "fixtureId":  "b8f8308d-7a37-4654-b879-1d201ef0de81"
+}

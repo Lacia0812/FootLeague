@@ -1,0 +1,99 @@
+﻿{
+    "leagueId":  "311a814e-67a8-42bb-a03a-8689d671769c",
+    "standings":  {
+                      "pointsForWin":  3,
+                      "pointsForDraw":  1,
+                      "pointsForLoss":  0,
+                      "tiebreakers":  [
+                                          {
+                                              "criterionCode":  "GOAL_DIFFERENCE",
+                                              "direction":  "DESC"
+                                          },
+                                          {
+                                              "criterionCode":  "GOALS_FOR",
+                                              "direction":  "DESC"
+                                          }
+                                      ],
+                      "rows":  [
+                                   {
+                                       "rank":  1,
+                                       "teamId":  "05c596e1-ddaa-4553-b1cc-0be94f6f3122",
+                                       "teamName":  "Demo6 - Sao Vang",
+                                       "played":  0,
+                                       "won":  0,
+                                       "drawn":  0,
+                                       "lost":  0,
+                                       "goalsFor":  0,
+                                       "goalsAgainst":  0,
+                                       "goalDifference":  0,
+                                       "points":  0
+                                   },
+                                   {
+                                       "rank":  1,
+                                       "teamId":  "501f61fb-0386-4426-b54c-20578a029743",
+                                       "teamName":  "Demo6 - Sao Xanh",
+                                       "played":  0,
+                                       "won":  0,
+                                       "drawn":  0,
+                                       "lost":  0,
+                                       "goalsFor":  0,
+                                       "goalsAgainst":  0,
+                                       "goalDifference":  0,
+                                       "points":  0
+                                   }
+                               ]
+                  },
+    "schedule":  {
+                     "generated":  true,
+                     "canGenerate":  true,
+                     "canAssign":  true,
+                     "canEditResult":  true,
+                     "approvedTeams":  [
+                                           {
+                                               "id":  "05c596e1-ddaa-4553-b1cc-0be94f6f3122",
+                                               "name":  "Demo6 - Sao Vang"
+                                           },
+                                           {
+                                               "id":  "501f61fb-0386-4426-b54c-20578a029743",
+                                               "name":  "Demo6 - Sao Xanh"
+                                           }
+                                       ],
+                     "teamCount":  2,
+                     "rounds":  [
+                                    {
+                                        "number":  1,
+                                        "leg":  1,
+                                        "byeTeamId":  null,
+                                        "byeTeamName":  null,
+                                        "matches":  [
+                                                        {
+                                                            "id":  "4c22bd66-8028-439a-8f88-54ea4ca285da",
+                                                            "homeTeamId":  "05c596e1-ddaa-4553-b1cc-0be94f6f3122",
+                                                            "awayTeamId":  "501f61fb-0386-4426-b54c-20578a029743",
+                                                            "homeTeamName":  "Demo6 - Sao Vang",
+                                                            "awayTeamName":  "Demo6 - Sao Xanh",
+                                                            "result":  null,
+                                                            "assignment":  null
+                                                        }
+                                                    ]
+                                    },
+                                    {
+                                        "number":  2,
+                                        "leg":  2,
+                                        "byeTeamId":  null,
+                                        "byeTeamName":  null,
+                                        "matches":  [
+                                                        {
+                                                            "id":  "2e9e891c-501d-4cb4-8d62-fc329d8b91a0",
+                                                            "homeTeamId":  "501f61fb-0386-4426-b54c-20578a029743",
+                                                            "awayTeamId":  "05c596e1-ddaa-4553-b1cc-0be94f6f3122",
+                                                            "homeTeamName":  "Demo6 - Sao Xanh",
+                                                            "awayTeamName":  "Demo6 - Sao Vang",
+                                                            "result":  null,
+                                                            "assignment":  null
+                                                        }
+                                                    ]
+                                    }
+                                ]
+                 }
+}

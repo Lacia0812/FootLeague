@@ -1,0 +1,20 @@
+﻿{
+    "passed":  true,
+    "leagueId":  "bceac4f4-3dc9-4a25-b458-2533ce38b136",
+    "cupId":  "57630af7-9050-4597-aabc-3c95c43286d1",
+    "checks":  [
+                   "draft404",
+                   "publish requires schedule assignments",
+                   "HLV/otherBTC403",
+                   "private DTO field exclusion",
+                   "live result refresh",
+                   "cup/groups no decision leakage",
+                   "unpublish404"
+               ],
+    "groupId":  "0e94b1aa-2cde-4124-b278-f6f311ba66ab",
+    "score":  {
+                  "home":  3,
+                  "away":  1
+              },
+    "matchId":  "77de1852-1077-41ac-89f0-8f4789c7c3cf"
+}

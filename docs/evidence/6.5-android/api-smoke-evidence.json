@@ -1,0 +1,186 @@
+﻿{
+    "leagueId":  "ed78e78c-a0b4-4091-ab72-0796c8ca326c",
+    "fixtureId":  "83a5fcfb-171f-4f42-9294-d6a501ff81e4",
+    "homeTeamName":  "Hổ Vàng",
+    "awayTeamName":  "Sư Tử",
+    "scheduleFixtureResult":  {
+                                  "homeScore":  2,
+                                  "awayScore":  1
+                              },
+    "btcCanEditResult":  true,
+    "hlvCanEditResult":  false,
+    "steps":  [
+                  {
+                      "step":  "initial_get_null",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  null,
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "post_0_0",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  0,
+                                     "awayScore":  0
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "get_0_0",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  0,
+                                     "awayScore":  0
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "post_2_1",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "get_2_1",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "negative_home",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  400
+                  },
+                  {
+                      "step":  "verify_2_1_after_negative_home",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "missing_away",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  400
+                  },
+                  {
+                      "step":  "verify_2_1_after_missing_away",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "decimal_home",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  400
+                  },
+                  {
+                      "step":  "verify_2_1_after_decimal_home",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "overflow_int32",
+                      "role":  "btc",
+                      "method":  "POST",
+                      "status":  400
+                  },
+                  {
+                      "step":  "verify_2_1_after_overflow_int32",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "hlv_post_forbidden",
+                      "role":  "hlv",
+                      "method":  "POST",
+                      "status":  403
+                  },
+                  {
+                      "step":  "verify_2_1_after_hlv_post_forbidden",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "other_btc_post_forbidden",
+                      "role":  "other",
+                      "method":  "POST",
+                      "status":  403
+                  },
+                  {
+                      "step":  "verify_2_1_after_other_btc_post_forbidden",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  },
+                  {
+                      "step":  "other_btc_get_forbidden",
+                      "role":  "other",
+                      "method":  "GET",
+                      "status":  403
+                  },
+                  {
+                      "step":  "verify_2_1_after_other_btc_get_forbidden",
+                      "role":  "btc",
+                      "method":  "GET",
+                      "status":  200,
+                      "result":  {
+                                     "homeScore":  2,
+                                     "awayScore":  1
+                                 },
+                      "canEditResult":  true
+                  }
+              ],
+    "passed":  true
+}

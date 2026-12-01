@@ -1,0 +1,702 @@
+﻿{
+    "state":  {
+                  "options":  {
+                                  "legs":  1,
+                                  "finalSingle":  true,
+                                  "extraTime":  false,
+                                  "groupCount":  2,
+                                  "qualifyPerGroup":  2
+                              },
+                  "seeds":  [
+                                "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                                "e7722fa1-6416-4904-b0cf-4314895c2152"
+                            ],
+                  "groups":  [
+                                 {
+                                     "name":  "Bảng 1",
+                                     "teams":  [
+                                                   "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                   "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                   "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                   "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                   "e39c2f93-0afa-43e7-afee-d42c5b27b55a"
+                                               ],
+                                     "matches":  [
+                                                     {
+                                                         "id":  "52f9671a-3e61-4103-8399-562c4e7896d7",
+                                                         "home":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                         "away":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "b311390d-05b7-4f86-b7fa-3b31e67c9b05",
+                                                         "home":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                         "away":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "e66816ff-cc9b-4c0d-98bd-e9189297b6ff",
+                                                         "home":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                                                         "away":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                         "leg":  1,
+                                                         "round":  2,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "88cbf38b-1361-4172-afbb-d879efc5811a",
+                                                         "home":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                         "away":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                         "leg":  1,
+                                                         "round":  2,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "193888ad-bdd2-4526-924d-c9e275079064",
+                                                         "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                         "away":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                         "leg":  1,
+                                                         "round":  3,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "1b3578fd-d010-48b2-a827-5706acaadec4",
+                                                         "home":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                                                         "away":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                         "leg":  1,
+                                                         "round":  3,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "28a28fef-674a-4a4a-ae10-e8013785b0b0",
+                                                         "home":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                         "away":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                         "leg":  1,
+                                                         "round":  4,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "a6581b9f-873e-42e0-958a-73026c957fbf",
+                                                         "home":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                         "away":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                         "leg":  1,
+                                                         "round":  4,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "0b611bec-f4c8-4374-ab34-85d35e714ccf",
+                                                         "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                         "away":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                         "leg":  1,
+                                                         "round":  5,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "47aba829-4d3d-415f-8537-5b0fe04a4e01",
+                                                         "home":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                         "away":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                                                         "leg":  1,
+                                                         "round":  5,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     }
+                                                 ],
+                                     "decision":  [
+                                                      "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                      "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                      "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                      "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                      "e39c2f93-0afa-43e7-afee-d42c5b27b55a"
+                                                  ],
+                                     "decisionReason":  "Stage7: boc tham theo dieu le khi bang moi tieu chi",
+                                     "decidedBy":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                     "decidedAt":  "2026-11-30T09:25:15.2607861+00:00",
+                                     "decisionHistory":  [
+                                                             {
+                                                                 "order":  [
+                                                                               "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                                               "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                                               "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                                                                               "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                                                                               "e39c2f93-0afa-43e7-afee-d42c5b27b55a"
+                                                                           ],
+                                                                 "reason":  "Stage7: boc tham theo dieu le khi bang moi tieu chi",
+                                                                 "actor":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                                                 "at":  "2026-11-30T09:25:15.2607861+00:00"
+                                                             }
+                                                         ]
+                                 },
+                                 {
+                                     "name":  "Bảng 2",
+                                     "teams":  [
+                                                   "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                   "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                   "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                   "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                   "e7722fa1-6416-4904-b0cf-4314895c2152"
+                                               ],
+                                     "matches":  [
+                                                     {
+                                                         "id":  "58768b5e-2479-4c9a-abcf-acfb92eb79b5",
+                                                         "home":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                         "away":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "1d0a4ebb-ef39-4510-931e-a262a3c0d793",
+                                                         "home":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                         "away":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                         "leg":  1,
+                                                         "round":  1,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "248f414e-29f7-40f9-ba24-207b5740cfc3",
+                                                         "home":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                                                         "away":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                         "leg":  1,
+                                                         "round":  2,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "b65dfdf3-9cf2-43f1-b04d-510091822d62",
+                                                         "home":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                         "away":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                         "leg":  1,
+                                                         "round":  2,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "255dee74-23fa-4a10-b504-d1d790c52216",
+                                                         "home":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                         "away":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                         "leg":  1,
+                                                         "round":  3,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "180b6576-7b04-40d3-8e3f-24c1e52d071d",
+                                                         "home":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                                                         "away":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                         "leg":  1,
+                                                         "round":  3,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "c4e637c5-e06b-433a-9e5b-4be2b8d7cd94",
+                                                         "home":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                         "away":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                         "leg":  1,
+                                                         "round":  4,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "44b795bf-2acb-476d-b99f-0a8750b5912e",
+                                                         "home":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                         "away":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                         "leg":  1,
+                                                         "round":  4,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "f4b00c79-48a8-44bb-be88-d91a705ab244",
+                                                         "home":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                         "away":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                         "leg":  1,
+                                                         "round":  5,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     },
+                                                     {
+                                                         "id":  "364458a7-ca57-46f5-b788-82d615d6730e",
+                                                         "home":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                         "away":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                                                         "leg":  1,
+                                                         "round":  5,
+                                                         "score":  {
+                                                                       "home":  0,
+                                                                       "away":  0,
+                                                                       "extraHome":  null,
+                                                                       "extraAway":  null,
+                                                                       "penaltyHome":  null,
+                                                                       "penaltyAway":  null
+                                                                   }
+                                                     }
+                                                 ],
+                                     "decision":  [
+                                                      "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                      "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                      "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                      "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                      "e7722fa1-6416-4904-b0cf-4314895c2152"
+                                                  ],
+                                     "decisionReason":  "Stage7: boc tham theo dieu le khi bang moi tieu chi",
+                                     "decidedBy":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                     "decidedAt":  "2026-11-30T09:25:15.4400202+00:00",
+                                     "decisionHistory":  [
+                                                             {
+                                                                 "order":  [
+                                                                               "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                                               "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                                               "b7b25e94-2215-4f65-924f-ecfa99484142",
+                                                                               "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                                                                               "e7722fa1-6416-4904-b0cf-4314895c2152"
+                                                                           ],
+                                                                 "reason":  "Stage7: boc tham theo dieu le khi bang moi tieu chi",
+                                                                 "actor":  "01a20eb6-e572-7265-ac78-d8113084f9db",
+                                                                 "at":  "2026-11-30T09:25:15.4400202+00:00"
+                                                             }
+                                                         ]
+                                 }
+                             ],
+                  "nodes":  [
+                                {
+                                    "round":  1,
+                                    "position":  0,
+                                    "homeSource":  "Hạng 1 Bảng 1",
+                                    "awaySource":  "Hạng 2 Bảng 2",
+                                    "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                    "away":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                    "winner":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "02c52b9a-ee0f-4d60-923c-a99825207084",
+                                                        "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                        "away":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                                                        "leg":  1,
+                                                        "round":  1,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                },
+                                {
+                                    "round":  1,
+                                    "position":  1,
+                                    "homeSource":  "Hạng 2 Bảng 1",
+                                    "awaySource":  "Hạng 1 Bảng 2",
+                                    "home":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                    "away":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                    "winner":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "22209327-f640-4440-93b3-2b61069852e2",
+                                                        "home":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                        "away":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                                                        "leg":  1,
+                                                        "round":  1,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                },
+                                {
+                                    "round":  2,
+                                    "position":  0,
+                                    "homeSource":  "Thắng R1/1",
+                                    "awaySource":  "Thắng R1/2",
+                                    "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                    "away":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                    "winner":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                    "resolved":  true,
+                                    "matches":  [
+                                                    {
+                                                        "id":  "d2496873-8943-4e44-abf0-1b25ed86a609",
+                                                        "home":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                                                        "away":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                                                        "leg":  1,
+                                                        "round":  2,
+                                                        "score":  {
+                                                                      "home":  2,
+                                                                      "away":  0,
+                                                                      "extraHome":  null,
+                                                                      "extraAway":  null,
+                                                                      "penaltyHome":  null,
+                                                                      "penaltyAway":  null
+                                                                  }
+                                                    }
+                                                ]
+                                }
+                            ],
+                  "champion":  "07b04944-19f5-4d0a-a7c2-e314776c16cd"
+              },
+    "teams":  [
+                  {
+                      "id":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                      "name":  "Doi 1 - Cup 10"
+                  },
+                  {
+                      "id":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                      "name":  "Doi 2 - Cup 10"
+                  },
+                  {
+                      "id":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                      "name":  "Doi 3 - Cup 10"
+                  },
+                  {
+                      "id":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                      "name":  "Doi 4 - Cup 10"
+                  },
+                  {
+                      "id":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                      "name":  "Doi 5 - Cup 10"
+                  },
+                  {
+                      "id":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                      "name":  "Doi 6 - Cup 10"
+                  },
+                  {
+                      "id":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                      "name":  "Doi 7 - Cup 10"
+                  },
+                  {
+                      "id":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                      "name":  "Doi 8 - Cup 10"
+                  },
+                  {
+                      "id":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                      "name":  "Doi 9 - Cup 10"
+                  },
+                  {
+                      "id":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                      "name":  "Doi 10 - Cup 10"
+                  }
+              ],
+    "approvedTeams":  [
+                          {
+                              "id":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                              "name":  "Doi 8 - Cup 10"
+                          },
+                          {
+                              "id":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                              "name":  "Doi 4 - Cup 10"
+                          },
+                          {
+                              "id":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                              "name":  "Doi 7 - Cup 10"
+                          },
+                          {
+                              "id":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                              "name":  "Doi 5 - Cup 10"
+                          },
+                          {
+                              "id":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                              "name":  "Doi 10 - Cup 10"
+                          },
+                          {
+                              "id":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                              "name":  "Doi 9 - Cup 10"
+                          },
+                          {
+                              "id":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                              "name":  "Doi 3 - Cup 10"
+                          },
+                          {
+                              "id":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                              "name":  "Doi 6 - Cup 10"
+                          },
+                          {
+                              "id":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                              "name":  "Doi 2 - Cup 10"
+                          },
+                          {
+                              "id":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                              "name":  "Doi 1 - Cup 10"
+                          }
+                      ],
+    "canManage":  true,
+    "tables":  [
+                   [
+                       {
+                           "rank":  1,
+                           "teamId":  "07b04944-19f5-4d0a-a7c2-e314776c16cd",
+                           "teamName":  "Doi 8 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "63d98d63-8eb3-4ac1-8ee4-338f25f3712a",
+                           "teamName":  "Doi 5 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "660f6aa3-8857-48fe-abbe-b139ad63d04f",
+                           "teamName":  "Doi 10 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "cfe3299d-1c68-4375-94bf-752ec1ec68e7",
+                           "teamName":  "Doi 6 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "e39c2f93-0afa-43e7-afee-d42c5b27b55a",
+                           "teamName":  "Doi 2 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       }
+                   ],
+                   [
+                       {
+                           "rank":  1,
+                           "teamId":  "2026118f-df78-4fa8-8d23-e48bc78a2064",
+                           "teamName":  "Doi 4 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "430bac97-05b3-4535-a908-d1e3c9f439dc",
+                           "teamName":  "Doi 7 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "b7b25e94-2215-4f65-924f-ecfa99484142",
+                           "teamName":  "Doi 9 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "c48f5d54-337c-48d3-aaa3-2be5a522b4d6",
+                           "teamName":  "Doi 3 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       },
+                       {
+                           "rank":  1,
+                           "teamId":  "e7722fa1-6416-4904-b0cf-4314895c2152",
+                           "teamName":  "Doi 1 - Cup 10",
+                           "played":  4,
+                           "won":  0,
+                           "drawn":  4,
+                           "lost":  0,
+                           "goalsFor":  0,
+                           "goalsAgainst":  0,
+                           "goalDifference":  0,
+                           "points":  4
+                       }
+                   ]
+               ]
+}
