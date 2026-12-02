@@ -47,3 +47,4 @@ key.properties
 
 # Raw Android UI dumps; screenshots and verification reports are retained
 **/docs/evidence/**/*.xml
+**/.artifacts/

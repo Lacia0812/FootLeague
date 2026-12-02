@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "checks": [
+    "public search and standings",
+    "BTC edit guest GET refresh",
+    "extra-time card detail and mobile",
+    "penalties separate",
+    "leg score separate from aggregate",
+    "official management/public table order",
+    "HLV own roster"
+  ],
+  "pageErrors": []
+}

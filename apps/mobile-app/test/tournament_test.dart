@@ -67,7 +67,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Vô địch: Đội A'), findsOneWidget);
-    expect(find.textContaining('LL 5–4'), findsOneWidget);
+    expect(find.textContaining('Luân lưu: 5–4'), findsOneWidget);
     expect(find.byIcon(Icons.edit), findsNothing);
   });
   testWidgets('create knockout from actual form persists chosen options', (

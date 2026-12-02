@@ -1,6 +1,7 @@
 import '../ui/footleague_ui.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
+import 'score_presentation.dart';
 
 class TournamentPage extends StatefulWidget {
   const TournamentPage(this.api, this.id, {super.key});
@@ -245,9 +246,8 @@ class _TournamentPageState extends State<TournamentPage> {
       leading: const FlTeamMark(),
       title: Text('${name(m['home'])} — ${name(m['away'])}'),
       subtitle: Text(
-        'Vòng ${m['round']} · Lượt ${m['leg']} · ${m['score'] == null ? 'Chưa có kết quả' : '${m['score']['home']}–${m['score']['away']}'}'
-        '${m['score']?['extraHome'] == null ? '' : ' · HP ${m['score']['extraHome']}–${m['score']['extraAway']}'}'
-        '${m['score']?['penaltyHome'] == null ? '' : ' · LL ${m['score']['penaltyHome']}–${m['score']['penaltyAway']}'}',
+        'Vòng ${m['round']} · Lượt ${m['leg']} · ${scoreLabel(m['score'] as Json?)}'
+        '${scoreDetails(m['score'] as Json?).isEmpty ? '' : ' · ${scoreDetails(m['score'] as Json?)}'}',
       ),
       onTap:
           manage &&
@@ -387,6 +387,8 @@ class _TournamentPageState extends State<TournamentPage> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   Text('${name(n['home'])} — ${name(n['away'])}'),
+                  if (nodeAggregate(n as Json).isNotEmpty)
+                    Text(nodeAggregate(n)),
                   if (n['resolved'] == true && n['winner'] != null)
                     Text(
                       'Đi tiếp: ${name(n['winner'])}${(n['matches'] as List).isEmpty ? ' (miễn đấu)' : ''}',

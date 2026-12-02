@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace FootLeague.Application;
 
 public sealed class CupOptions
@@ -50,6 +52,7 @@ public sealed class CupGroup
     public List<CupDecision> DecisionHistory { get; set; } = [];
 }
 public sealed record CupDecision(List<Guid> Order, string Reason, Guid Actor, DateTimeOffset At);
+public sealed record CupAggregate(Guid HomeId, Guid AwayId, long Home, long Away, int Played, int Legs);
 public sealed class CupState
 {
     public CupOptions Options { get; set; } = new();
@@ -86,9 +89,34 @@ public static class TournamentEngine
         return state;
     }
 
-    public static List<StandingRow> Table(CupGroup group, IReadOnlyList<StandingTeam> teams, int win, int draw, int loss, IReadOnlyList<StandingCriterion> criteria) =>
+    public static List<StandingRow> RawTable(CupGroup group, IReadOnlyList<StandingTeam> teams, int win, int draw, int loss, IReadOnlyList<StandingCriterion> criteria) =>
         Standings.Calculate(teams.Where(t => group.Teams.Contains(t.Id)), group.Matches.Where(m => m.Score != null)
             .Select(m => new StandingScore(m.Home, m.Away, m.Score!.Home, m.Score.Away)), win, draw, loss, criteria).ToList();
+
+    public static List<StandingRow> Table(CupGroup group, IReadOnlyList<StandingTeam> teams, int win, int draw, int loss, IReadOnlyList<StandingCriterion> criteria)
+    {
+        var rows = RawTable(group, teams, win, draw, loss, criteria);
+        if (group.Decision == null) return rows;
+        return group.Decision.Select((id, index) =>
+        {
+            var row = rows.Single(r => r.TeamId == id);
+            row.Rank = index + 1;
+            return row;
+        }).ToList();
+    }
+
+    public static CupAggregate? Aggregate(CupNode node)
+    {
+        if (node.Matches.Count < 2 || node.Home == null || node.Away == null) return null;
+        long home = 0, away = 0;
+        foreach (var m in node.Matches.Where(m => m.Score != null))
+        {
+            var s = m.Score!;
+            var h = (long)s.Home + (s.ExtraHome ?? 0); var a = (long)s.Away + (s.ExtraAway ?? 0);
+            home += m.Home == node.Home ? h : a; away += m.Home == node.Home ? a : h;
+        }
+        return new(node.Home.Value, node.Away.Value, home, away, node.Matches.Count(m => m.Score != null), node.Matches.Count);
+    }
 
     public static void Qualify(CupState s, IReadOnlyList<StandingTeam> teams, int win, int draw, int loss, IReadOnlyList<StandingCriterion> criteria)
     {
@@ -101,7 +129,7 @@ public static class TournamentEngine
             var cutoff = s.Options.QualifyPerGroup;
             var relevantTie = rows.Take(cutoff).Any(r => rows.Count(x => x.Rank == r.Rank) > 1);
             if (relevantTie && g.Decision == null) throw new ArgumentException($"{g.Name}: chờ BTC phân xử thứ hạng đi tiếp.");
-            var order = g.Decision ?? rows.Select(r => r.TeamId).ToList();
+            var order = rows.Select(r => r.TeamId).ToList();
             ordered.Add(order.Take(cutoff).ToList());
         }
         // Cross adjacent groups: 1st G1 vs 2nd G2, 1st G2 vs 2nd G1 (generalized by reverse rank).
@@ -203,9 +231,19 @@ public static class TournamentEngine
             long hGoals = 0, aGoals = 0;
             foreach (var m in n.Matches) { hGoals += m.Home == n.Home ? m.Score!.Home : m.Score!.Away; aGoals += m.Home == n.Home ? m.Score!.Away : m.Score!.Home; }
             var last = n.Matches[^1]; var score = last.Score!;
+            // A correction to either leg can invalidate deciders stored on the return leg.
+            if (hGoals != aGoals)
+            {
+                score.ExtraHome = null; score.ExtraAway = null;
+                score.PenaltyHome = null; score.PenaltyAway = null;
+            }
             if (hGoals == aGoals && s.Options.ExtraTime && score.ExtraHome != null)
             { hGoals += last.Home == n.Home ? score.ExtraHome.Value : score.ExtraAway!.Value; aGoals += last.Home == n.Home ? score.ExtraAway!.Value : score.ExtraHome.Value; }
-            if (hGoals != aGoals) n.Winner = hGoals > aGoals ? n.Home : n.Away;
+            if (hGoals != aGoals)
+            {
+                score.PenaltyHome = null; score.PenaltyAway = null;
+                n.Winner = hGoals > aGoals ? n.Home : n.Away;
+            }
             else if ((!s.Options.ExtraTime || score.ExtraHome != null) && score.PenaltyHome != null)
                 n.Winner = score.PenaltyHome > score.PenaltyAway ? last.Home : last.Away;
             n.Resolved = n.Winner != null;
@@ -214,6 +252,19 @@ public static class TournamentEngine
     }
 
     public static void Enter(CupState s, Guid matchId, CupScore score)
+    {
+        var before = JsonSerializer.Serialize(s);
+        try { EnterCore(s, matchId, score); }
+        catch (ArgumentException)
+        {
+            var saved = JsonSerializer.Deserialize<CupState>(before)!;
+            s.Options = saved.Options; s.Seeds = saved.Seeds; s.Groups = saved.Groups;
+            s.Nodes = saved.Nodes; s.Champion = saved.Champion; s.QualificationPending = saved.QualificationPending;
+            throw;
+        }
+    }
+
+    private static void EnterCore(CupState s, Guid matchId, CupScore score)
     {
         var group = s.Groups.SingleOrDefault(g => g.Matches.Any(m => m.Id == matchId));
         var node = s.Nodes.SingleOrDefault(n => n.Matches.Any(m => m.Id == matchId));

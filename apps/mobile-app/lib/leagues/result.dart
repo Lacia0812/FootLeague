@@ -2,6 +2,7 @@ import '../ui/footleague_ui.dart';
 import 'package:flutter/material.dart';
 import 'api.dart';
 import 'result_api.dart';
+import 'match_center.dart';
 
 const _maxInt32 = 2147483647;
 
@@ -269,6 +270,12 @@ class _MatchResultPageState extends State<MatchResultPage> {
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.all(16),
       children: [
+        MatchCenterShortcut(
+          widget.api,
+          widget.competitionId,
+          widget.fixtureId,
+          onReturn: _load,
+        ),
         if (_loadError.isNotEmpty) ...[
           _ErrorBanner(
             message: _loadError,

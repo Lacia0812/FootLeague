@@ -497,7 +497,7 @@ class _RoundGroupCard extends StatelessWidget {
               return _MatchRow(
                 match: match,
                 canAssign: canAssign,
-                canEditResult: canEditResult,
+                canEditResult: canEditResult && match['requiresReport'] != true,
                 onTap: canAssign ? () => onEditMatch(match) : null,
                 onOpenResult: matchId != null && matchId.isNotEmpty
                     ? () => onOpenResult(match)

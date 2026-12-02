@@ -10,7 +10,7 @@ namespace FootLeague.Api;
 internal sealed record PublicScore(int Home, int Away, int? ExtraHome = null, int? ExtraAway = null, int? PenaltyHome = null, int? PenaltyAway = null);
 internal sealed record PublicTeam(Guid Id, string Name, string? LogoUrl = null);
 internal sealed record PublicGame(Guid Id, Guid CompetitionId, string CompetitionName, Guid HomeId, string HomeName, Guid AwayId, string AwayName,
-    int Round, int Leg, PublicScore? Score, DateTimeOffset? StartsAt, string? Venue, string? Group = null, DateTimeOffset? ResultUpdatedAt = null);
+    int Round, int Leg, PublicScore? Score, DateTimeOffset? StartsAt, string? Venue, string? Group = null, DateTimeOffset? ResultUpdatedAt = null, CupAggregate? Aggregate = null);
 internal sealed record PublicNode(int Round, int Position, string HomeSource, string AwaySource, Guid? Home, Guid? Away, Guid? Winner);
 internal sealed record PublicGroup(string Name, List<StandingRow> Rows);
 internal sealed record PublicLeague(Guid Id, string Name, string FormatCode, string Status, DateOnly StartsOn, DateOnly EndsOn,
@@ -100,24 +100,26 @@ internal static class PublicEndpoints
         {
             var raw = await db.Set<TournamentDocument>().AsNoTracking().Where(d => d.CompetitionId == id).Select(d => d.State).SingleAsync();
             var state = JsonSerializer.Deserialize<CupState>(raw, TournamentEndpoints.Json)!;
+            foreach (var team in await db.Set<CompetitionTeam>().AsNoTracking()
+                .Where(t => t.CompetitionId == id && state.Seeds.Contains(t.Id))
+                .Select(t => new PublicTeam(t.Id, t.Team.Name, null)).ToListAsync()) names.TryAdd(team.Id, team);
             teamIds.UnionWith(state.Seeds); champion = state.Champion;
             var standingTeams = names.Values.Select(t => new StandingTeam(t.Id, t.Name)).ToList();
             foreach (var group in state.Groups)
             {
                 var table = TournamentEngine.Table(group, standingTeams, c.Rules.PointsForWin, c.Rules.PointsForDraw, c.Rules.PointsForLoss, criteria);
-                if (group.Decision != null) table = group.Decision.Select((team, i) => { var row = table.Single(r => r.TeamId == team); row.Rank = i + 1; return row; }).ToList();
                 groups.Add(new(group.Name, table));
             }
             foreach (var node in state.Nodes) nodes.Add(new(node.Round, node.Position, node.HomeSource, node.AwaySource, node.Home, node.Away, node.Winner));
-            void Add(CupMatch m, string? group)
+            void Add(CupMatch m, string? group, CupAggregate? aggregate = null)
             {
                 if (!names.ContainsKey(m.Home) || !names.ContainsKey(m.Away)) return;
                 var s = m.Score;
                 matches.Add(new(m.Id, id, c.Name, m.Home, names[m.Home].Name, m.Away, names[m.Away].Name, m.Round, m.Leg,
-                    s == null ? null : new(s.Home, s.Away, s.ExtraHome, s.ExtraAway, s.PenaltyHome, s.PenaltyAway), null, null, group));
+                    s == null ? null : new(s.Home, s.Away, s.ExtraHome, s.ExtraAway, s.PenaltyHome, s.PenaltyAway), null, null, group, Aggregate: aggregate));
             }
             foreach (var g in state.Groups) foreach (var m in g.Matches) Add(m, g.Name);
-            foreach (var n in state.Nodes) foreach (var m in n.Matches) Add(m, "Loại trực tiếp");
+            foreach (var n in state.Nodes) foreach (var m in n.Matches) Add(m, "Loại trực tiếp", TournamentEngine.Aggregate(n));
         }
         var teams = teamIds.Where(names.ContainsKey).Select(t => names[t]).OrderBy(t => t.Name).ToList();
         IReadOnlyList<StandingRow> tableRows = c.FormatCode != "DOUBLE_ROUND_ROBIN" ? [] : Standings.Calculate(teams.Select(t => new StandingTeam(t.Id, t.Name)),

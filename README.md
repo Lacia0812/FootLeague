@@ -1,6 +1,25 @@
 # FootLeague
 
 FootLeague is a modular monolith for organizing multi-format football leagues.
+
+## Match Center cho league
+
+Đã nối PostgreSQL → .NET → web/Flutter: BTC phân công trọng tài, trọng tài lập/lưu/gửi biên bản từ cầu thủ đã duyệt và sự kiện, BTC trả lại hoặc xác nhận. Chỉ khi xác nhận mới ghi kết quả/thống kê; xác nhận lặp không tăng số trận. Trận đã giao trọng tài bị chặn nhập tỷ số qua đường cũ. Các sửa lỗi giải cúp đang dở vẫn được giữ nguyên.
+
+[Thiết kế, API, cấp tài khoản trọng tài, cách demo và kết quả kiểm thử](docs/match-center.md). Match Center cho cúp, realtime và CP-SAT chưa triển khai trong đợt này.
+
+## Hồi quy bốn lỗi giải cúp
+
+- API cúp chỉ trả đội đã duyệt hoặc nằm trong danh sách thi đấu; hồ sơ nháp riêng vẫn đọc qua API hồ sơ có quyền.
+- `TournamentEngine.Table` cung cấp thứ hạng chính thức cho quản lý, công khai và chọn đội đi tiếp; trước phân xử giữ đồng hạng, sau phân xử dùng thứ tự BTC lưu. Kiểm tra quyết định dựa trên bảng điểm gốc.
+- Web/Flutter cộng bàn hiệp phụ vào tỷ số trận, giữ tỷ số 90 phút và luân lưu riêng. API công khai bổ sung `aggregate` theo mã đội để phân biệt từng lượt và tổng hai lượt.
+- Sửa lượt đi làm tổng hết hòa sẽ bỏ hiệp phụ/luân lưu không còn hợp lệ ở lượt về. Nếu đổi đội ở trận sau đã có tỷ số, toàn bộ thay đổi bị từ chối.
+
+Đã chạy: backend build và 14 test đạt; API/PostgreSQL trên database `footleague_smoke_*` riêng; web lint/build, Astryx doctor (0 lỗi) và Playwright với API thật đạt; Flutter analyze sạch, 11 test liên quan đạt. Android `emulator-5554` mở thẻ và chi tiết cùng trận hiệp phụ đã kiểm tra trên web: **2–1 sau hiệp phụ**, **90 phút: 1–1**, **hiệp phụ: 1–0**. Không chạy lại toàn bộ thao tác nhập kết quả/luân lưu trên Android; các ca đó được kiểm tra qua API, browser và widget test.
+
+[Chạy test từ bản clone mới](backend/tests/README-platform.md). Hai script không phụ thuộc `%TEMP%`, đường dẫn máy, tài khoản cũ hay ID giải cố định; Playwright được khai báo trong `apps/web-admin/package.json`. Credentials sinh riêng nằm trong `.artifacts/` được Git bỏ qua.
+
+Minh chứng: [API/PostgreSQL](docs/evidence/four-fixes/api-verification.json), [browser](docs/evidence/four-fixes/browser-verification.json), [web hiệp phụ](docs/evidence/four-fixes/web-extra-time-mobile.png), [Android hiệp phụ](docs/evidence/four-fixes/android-extra-time.png).
 Giai đoạn 6.1 hỗ trợ BTC đăng nhập, tạo giải league hai lượt, xem danh sách và chi tiết trên Android. Dữ liệu lưu trong PostgreSQL.
 
 ## Nền tảng FootLeague — Trang chủ, trang giải và quản lý

@@ -386,6 +386,182 @@ namespace FootLeague.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("FootLeague.Domain.MatchPlayerStatistic", b =>
+                {
+                    b.Property<Guid>("FixtureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("player_id");
+
+                    b.Property<int>("Assists")
+                        .HasColumnType("integer")
+                        .HasColumnName("assists");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("competition_id");
+
+                    b.Property<int>("Goals")
+                        .HasColumnType("integer")
+                        .HasColumnName("goals");
+
+                    b.Property<int>("OwnGoals")
+                        .HasColumnType("integer")
+                        .HasColumnName("own_goals");
+
+                    b.Property<int>("RedCards")
+                        .HasColumnType("integer")
+                        .HasColumnName("red_cards");
+
+                    b.Property<Guid>("TeamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("team_id");
+
+                    b.Property<int>("YellowCards")
+                        .HasColumnType("integer")
+                        .HasColumnName("yellow_cards");
+
+                    b.HasKey("FixtureId", "PlayerId");
+
+                    b.HasIndex("PlayerId");
+
+                    b.HasIndex("FixtureId", "CompetitionId");
+
+                    b.HasIndex("TeamId", "CompetitionId");
+
+                    b.ToTable("match_player_statistics", null, t =>
+                        {
+                            t.HasCheckConstraint("valid_match_player_statistics", "goals >= 0 AND own_goals >= 0 AND assists >= 0 AND yellow_cards >= 0 AND red_cards >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.MatchReport", b =>
+                {
+                    b.Property<Guid>("FixtureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<int>("AwayScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("away_score");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmed_at");
+
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("document");
+
+                    b.Property<DateTimeOffset?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid?>("EditedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("edited_by");
+
+                    b.Property<int>("HomeScore")
+                        .HasColumnType("integer")
+                        .HasColumnName("home_score");
+
+                    b.Property<string>("ReturnReason")
+                        .HasColumnType("text")
+                        .HasColumnName("return_reason");
+
+                    b.Property<DateTimeOffset?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("returned_at");
+
+                    b.Property<Guid?>("ReturnedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("returned_by");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<Guid?>("SubmittedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("submitted_by");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("FixtureId");
+
+                    b.HasIndex("ConfirmedBy");
+
+                    b.HasIndex("EditedBy");
+
+                    b.HasIndex("ReturnedBy");
+
+                    b.HasIndex("SubmittedBy");
+
+                    b.ToTable("match_reports", null, t =>
+                        {
+                            t.HasCheckConstraint("valid_match_report_score", "home_score >= 0 AND away_score >= 0 AND version >= 0");
+
+                            t.HasCheckConstraint("valid_match_report_status", "status IN ('DRAFT','PENDING','CONFIRMED')");
+                        });
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.MatchReportAction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("actor_id");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<Guid>("FixtureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("FixtureId");
+
+                    b.ToTable("match_report_actions", (string)null);
+                });
+
             modelBuilder.Entity("FootLeague.Domain.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -405,6 +581,40 @@ namespace FootLeague.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("players", (string)null);
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.RefereeAssignment", b =>
+                {
+                    b.Property<Guid>("FixtureId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fixture_id");
+
+                    b.Property<DateTimeOffset>("AssignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("assigned_at");
+
+                    b.Property<Guid>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<Guid>("CompetitionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("competition_id");
+
+                    b.Property<Guid>("RefereeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("referee_id");
+
+                    b.HasKey("FixtureId");
+
+                    b.HasIndex("AssignedBy");
+
+                    b.HasIndex("RefereeId");
+
+                    b.HasIndex("FixtureId", "CompetitionId")
+                        .IsUnique();
+
+                    b.ToTable("referee_assignments", (string)null);
                 });
 
             modelBuilder.Entity("FootLeague.Domain.RoleAssignment", b =>
@@ -687,6 +897,95 @@ namespace FootLeague.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedBy")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.MatchPlayerStatistic", b =>
+                {
+                    b.HasOne("FootLeague.Domain.CompetitionTeamPlayer", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.Fixture", null)
+                        .WithMany()
+                        .HasForeignKey("FixtureId", "CompetitionId")
+                        .HasPrincipalKey("Id", "CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.CompetitionTeam", null)
+                        .WithMany()
+                        .HasForeignKey("TeamId", "CompetitionId")
+                        .HasPrincipalKey("Id", "CompetitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.MatchReport", b =>
+                {
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("EditedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FootLeague.Domain.RefereeAssignment", null)
+                        .WithOne()
+                        .HasForeignKey("FootLeague.Domain.MatchReport", "FixtureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.MatchReportAction", b =>
+                {
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.MatchReport", null)
+                        .WithMany()
+                        .HasForeignKey("FixtureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("FootLeague.Domain.RefereeAssignment", b =>
+                {
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("RefereeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("FootLeague.Domain.Fixture", null)
+                        .WithOne()
+                        .HasForeignKey("FootLeague.Domain.RefereeAssignment", "FixtureId", "CompetitionId")
+                        .HasPrincipalKey("FootLeague.Domain.Fixture", "Id", "CompetitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

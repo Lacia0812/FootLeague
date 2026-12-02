@@ -27,23 +27,23 @@ internal static class LeagueEndpoints
         await db.SaveChangesAsync();
     }
 
-    internal static async Task GrantManager(LeagueDb db)
+    internal static async Task GrantManager(LeagueDb db, string roleCode = "TEAM_MANAGER")
     {
         if (!Guid.TryParse(Environment.GetEnvironmentVariable("FOOTLEAGUE_LEAGUE_ID"), out var league) ||
             !await db.Competitions.AnyAsync(c => c.Id == league)) throw new InvalidOperationException("Chọn mã giải hiện có.");
-        var email = Environment.GetEnvironmentVariable("FOOTLEAGUE_MANAGER_EMAIL")?.Trim().ToLowerInvariant();
+        var email = Environment.GetEnvironmentVariable(roleCode == "REFEREE" ? "FOOTLEAGUE_REFEREE_EMAIL" : "FOOTLEAGUE_MANAGER_EMAIL")?.Trim().ToLowerInvariant();
         if (string.IsNullOrEmpty(email)) throw new InvalidOperationException("Thiếu email HLV.");
         var user = await db.Users.SingleOrDefaultAsync(u => u.Email == email);
         if (user == null)
         {
             var password = Environment.GetEnvironmentVariable("FOOTLEAGUE_DEMO_PASSWORD");
             if (string.IsNullOrEmpty(password) || password.Length < 12) throw new InvalidOperationException("Nhập mật khẩu ít nhất 12 ký tự.");
-            user = new User { Id = Guid.NewGuid(), DisplayName = "HLV", Email = email, PasswordHash = "" };
+            user = new User { Id = Guid.NewGuid(), DisplayName = roleCode == "REFEREE" ? "Trọng tài" : "HLV", Email = email, PasswordHash = "" };
             user.PasswordHash = new PasswordHasher<User>().HashPassword(user, password);
             db.Add(user);
         }
-        if (!await db.RoleAssignments.AnyAsync(r => r.UserId == user.Id && r.CompetitionId == league && r.RoleCode == "TEAM_MANAGER"))
-            db.Add(new RoleAssignment { UserId = user.Id, CompetitionId = league, RoleCode = "TEAM_MANAGER" });
+        if (!await db.RoleAssignments.AnyAsync(r => r.UserId == user.Id && r.CompetitionId == league && r.RoleCode == roleCode))
+            db.Add(new RoleAssignment { UserId = user.Id, CompetitionId = league, RoleCode = roleCode });
         await db.SaveChangesAsync();
     }
 

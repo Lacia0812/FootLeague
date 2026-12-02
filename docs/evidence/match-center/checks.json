@@ -1,0 +1,18 @@
+﻿{
+    "publicPlatformPortable":  "PASS",
+    "api":  "PostgreSQL isolated regression PASS",
+    "webBuild":  "PASS",
+    "flutterFullPassed":  42,
+    "registrationRegression":  "PASS",
+    "backendUnitPassed":  17,
+    "flutterFinalAffectedPassed":  18,
+    "flutterSkipped":  1,
+    "mainApiHealth":  "Healthy",
+    "deferred":  [
+                     "Cup Match Center",
+                     "Realtime",
+                     "CP-SAT"
+                 ],
+    "webLint":  "PASS",
+    "astryxDoctor":  "0 failures"
+}

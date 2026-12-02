@@ -1,5 +1,5 @@
 export type Score={home:number;away:number;extraHome?:number|null;extraAway?:number|null;penaltyHome?:number|null;penaltyAway?:number|null};
-export type Game={id:string;competitionId:string;competitionName:string;homeId:string;homeName:string;awayId:string;awayName:string;round:number;leg:number;score:Score|null;startsAt:string|null;venue:string|null;group?:string|null;resultUpdatedAt?:string|null};
+export type Game={id:string;competitionId:string;competitionName:string;homeId:string;homeName:string;awayId:string;awayName:string;round:number;leg:number;score:Score|null;startsAt:string|null;venue:string|null;group?:string|null;resultUpdatedAt?:string|null;aggregate?:{homeId:string;awayId:string;home:number;away:number;played:number;legs:number}|null};
 export type Row={rank:number;teamId:string;teamName:string;played:number;won:number;drawn:number;lost:number;goalsFor:number;goalsAgainst:number;goalDifference:number;points:number};
 export type Team={id:string;name:string;logoUrl?:string|null};
 export type Node={round:number;position:number;homeSource:string;awaySource:string;home:string|null;away:string|null;winner:string|null};
@@ -8,6 +8,6 @@ export type Me={email:string;displayName:string;canCreateCompetitions:boolean;ro
 export type PrivateLeague={id:string;name:string;formatCode:string;status:string;publishedAt?:string|null;startsOn:string;endsOn:string;canRegister?:boolean;canReview?:boolean;rules:{maxPlayersPerTeam:number}};
 export type Player={id:string;playerCode:string;fullName:string};
 export type Entry={id:string;name:string;registrationStatus:string;count?:number;players?:Player[];rejectionReason?:string;canEdit?:boolean;canReview?:boolean};
-export type PrivateMatch={id:string;homeTeamName:string;awayTeamName:string;result?:{homeScore:number;awayScore:number}|null;assignment?:{venueName:string;localDate:string;localTime:string}|null};
+export type PrivateMatch={requiresReport?:boolean;id:string;homeTeamName:string;awayTeamName:string;result?:{homeScore:number;awayScore:number}|null;assignment?:{venueName:string;localDate:string;localTime:string}|null};
 export type CupMatch={id:string;home:string;away:string;leg:number;round:number;score:Score|null};
 export type Cup={canManage:boolean;teams:Team[];approvedTeams:Team[];tables:Row[][];state:{seeds:string[];options:{legs:number;finalSingle:boolean;extraTime:boolean};champion:string|null;qualificationPending:boolean;groups:{name:string;teams:string[];matches:CupMatch[];decisionReason?:string}[];nodes:(Node&{matches:CupMatch[]})[]}};

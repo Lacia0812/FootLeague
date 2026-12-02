@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "BTC assignment from match",
+    "referee assigned list and draft reopen",
+    "submitted result not counted",
+    "return reason and minute correction",
+    "confirmation and standings",
+    "guest official result"
+  ],
+  "pageErrors": []
+}

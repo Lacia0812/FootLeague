@@ -12,6 +12,7 @@ public sealed class LeagueDb(DbContextOptions<LeagueDb> options) : DbContext(opt
 
     protected override void OnModelCreating(ModelBuilder model)
     {
+        MatchCenterModel.Configure(model);
         var user = model.Entity<User>();
         user.ToTable("users");
         user.Property(x => x.Email).HasMaxLength(254);

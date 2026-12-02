@@ -38,6 +38,8 @@ internal static class ResultEndpoints
             var match = await db.Set<Fixture>().FromSqlInterpolated(
                 $"SELECT * FROM fixtures WHERE id={fixture} AND competition_id={league} FOR UPDATE").SingleOrDefaultAsync();
             if (match == null) return Results.NotFound();
+            if (await db.Set<RefereeAssignment>().AnyAsync(a => a.FixtureId == fixture))
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["result"] = ["Trận đã giao trọng tài. Hãy xác nhận biên bản tại Match Center."] });
             var result = await db.Set<FixtureResult>().SingleOrDefaultAsync(x => x.FixtureId == fixture);
             if (result == null)
             {
@@ -67,7 +69,7 @@ internal static class ResultEndpoints
             id = fixture,
             homeTeamName = teams[match.HomeTeamId],
             awayTeamName = teams[match.AwayTeamId],
-            canEditResult = await ScheduleEndpoints.Allowed(db, actor, league, true),
+            canEditResult = await ScheduleEndpoints.Allowed(db, actor, league, true) && !await db.Set<RefereeAssignment>().AnyAsync(a => a.FixtureId == fixture),
             result = result == null ? null : new { result.HomeScore, result.AwayScore }
         });
     }

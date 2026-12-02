@@ -60,7 +60,7 @@ class LeagueApi {
     if (res.statusCode == 403) {
       throw ApiError('Tài khoản thiếu quyền thực hiện thao tác này.');
     }
-    if (res.statusCode == 400 && body.isNotEmpty) {
+    if ((res.statusCode == 400 || res.statusCode == 409) && body.isNotEmpty) {
       final errors = jsonDecode(body)['errors'] as Map?;
       throw ApiError(
         'Kiểm tra lại các trường bên dưới.',

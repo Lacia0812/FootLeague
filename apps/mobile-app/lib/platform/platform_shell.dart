@@ -3,6 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../leagues/api.dart';
 import '../leagues/pages.dart';
 import '../leagues/registrations.dart';
+import '../leagues/score_presentation.dart';
+import '../leagues/match_center.dart';
 import '../health/health_page.dart';
 import '../health/health_service.dart';
 import '../ui/footleague_ui.dart';
@@ -38,7 +40,11 @@ String matchDetail(Json game) {
   if (score == null) {
     return '${gameTime(game['startsAt'])} · ${game['venue'] ?? 'Chưa xếp sân'}';
   }
-  return 'Đã kết thúc${score['penaltyHome'] == null ? '' : ' · Luân lưu ${score['penaltyHome']}–${score['penaltyAway']}'}';
+  return [
+    score['extraHome'] != null ? scoreLabel(score) : 'Đã kết thúc',
+    if (scoreDetails(score).isNotEmpty) scoreDetails(score),
+    if (aggregateLabel(game).isNotEmpty) aggregateLabel(game),
+  ].join(' · ');
 }
 
 String publicStatus(dynamic s) => switch (s) {
@@ -319,8 +325,8 @@ class PublicGameTile extends StatelessWidget {
       round: matchRound(game),
       detail: matchDetail(game),
       competition: linked ? game['competitionName'] : null,
-      homeScore: score?['home'],
-      awayScore: score?['away'],
+      homeScore: score == null ? null : homeGoals(score),
+      awayScore: score == null ? null : awayGoals(score),
       onTap: linked
           ? () => Navigator.push(
               context,
@@ -382,6 +388,12 @@ class _PublicGamePageState extends State<PublicGamePage> {
               eyebrow: game['score'] == null ? 'CHỜ THI ĐẤU' : 'KẾT QUẢ',
             ),
             PublicGameTile(widget.api, game, linked: false),
+            MatchCenterShortcut(
+              widget.api,
+              game['competitionId'],
+              game['id'],
+              onReturn: reload,
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => openLeague(game, 3),
@@ -689,6 +701,8 @@ class _PlatformAccountState extends State<PlatformAccount> {
             subtitle: user['email'],
             icon: Icons.person_outline,
           ),
+          if ((user['roles'] as List).any((r) => r['roleCode'] == 'REFEREE'))
+            AssignedMatches(widget.api),
           FilledButton(
             onPressed: () => Navigator.push(
               context,

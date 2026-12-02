@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "db": "footleague_smoke_0f04c8574eff443db5e74812cfff17bf",
+  "checks": [
+    "two-manager draft privacy",
+    "reverse official order in three consumers",
+    "separate extra time penalties aggregate",
+    "old shootout cleared",
+    "dependent correction rolled back",
+    "public auth publication regression"
+  ]
+}

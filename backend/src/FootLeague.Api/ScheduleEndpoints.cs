@@ -105,6 +105,7 @@ internal static class ScheduleEndpoints
         var matches = schedule == null ? [] : await db.Set<Fixture>().Where(x => x.CompetitionId == league).OrderBy(x => x.Id).ToListAsync();
         var assignments = await db.Set<ScheduleAssignment>().Where(x => x.CompetitionId == league).ToDictionaryAsync(x => x.FixtureId);
         var results = await db.Set<FixtureResult>().AsNoTracking().Where(x => x.CompetitionId == league).ToDictionaryAsync(x => x.FixtureId);
+        var reported = await db.Set<RefereeAssignment>().Where(x => x.CompetitionId == league).Select(x => x.FixtureId).ToListAsync();
         return Results.Ok(new
         {
             generated = schedule != null,
@@ -120,6 +121,7 @@ internal static class ScheduleEndpoints
                 matches = matches.Where(m => m.RoundNumber == r.Number).Select(m => new
                 {
                     m.Id, m.HomeTeamId, m.AwayTeamId,
+                    requiresReport = reported.Contains(m.Id),
                     homeTeamName = names[m.HomeTeamId], awayTeamName = names[m.AwayTeamId],
                     result = results.TryGetValue(m.Id, out var score) ? new { score.HomeScore, score.AwayScore } : null,
                     assignment = assignments.TryGetValue(m.Id, out var a) ? new

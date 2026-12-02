@@ -1,0 +1,15 @@
+{
+    "notRepeated":  [
+                        "Android result-entry form",
+                        "Android penalty and two-leg full workflows"
+                    ],
+    "device":  "emulator-5554",
+    "leagueId":  "af1ea335-f45c-45f0-a383-dc0e1e4d00e3",
+    "matchId":  "f9c3260e-e7fa-4202-8d24-658557fb7ce4",
+    "verified":  [
+                     "Published cup card displays 2-1 after extra time",
+                     "Public match detail displays 2-1 after extra time and regulation 1-1",
+                     "Same fixture and API as browser screenshot"
+                 ],
+    "leftOpen":  "Chi tiết trận đấu"
+}

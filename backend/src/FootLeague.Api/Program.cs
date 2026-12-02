@@ -36,11 +36,11 @@ builder.Services
         timeout: TimeSpan.FromSeconds(5));
 
 var app = builder.Build();
-if (args.Contains("--grant-manager"))
+if (args.Contains("--grant-manager") || args.Contains("--grant-referee"))
 {
     if (!app.Environment.IsDevelopment()) throw new InvalidOperationException("Development only.");
     using var scope = app.Services.CreateScope();
-    await LeagueEndpoints.GrantManager(scope.ServiceProvider.GetRequiredService<LeagueDb>());
+    await LeagueEndpoints.GrantManager(scope.ServiceProvider.GetRequiredService<LeagueDb>(), args.Contains("--grant-referee") ? "REFEREE" : "TEAM_MANAGER");
     return;
 }
 if (args.Contains("--seed-demo"))
@@ -59,6 +59,7 @@ app.MapSchedules();
 app.MapStandings();
 app.MapTournaments();
 app.MapPublicPlatform();
+app.MapMatchCenter();
 
 app.MapGet("/", () => Results.Ok(new
 {

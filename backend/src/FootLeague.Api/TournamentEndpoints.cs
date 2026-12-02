@@ -53,8 +53,8 @@ internal static class TournamentEndpoints
             if (input.Group < 0 || input.Group >= s.Groups.Count) throw new ArgumentException("Bảng không hợp lệ.");
             var group = s.Groups[input.Group];
             if (group.Matches.Any(m => m.Score == null)) throw new ArgumentException("Chưa hoàn tất vòng bảng.");
-            var (teams, rules, criteria) = await Context(db, league);
-            TournamentEngine.Decide(group, input.Order, input.Reason, actor, TournamentEngine.Table(group, teams, rules.PointsForWin, rules.PointsForDraw, rules.PointsForLoss, criteria));
+            var (teams, rules, criteria) = await Context(db, league, s);
+            TournamentEngine.Decide(group, input.Order, input.Reason, actor, TournamentEngine.RawTable(group, teams, rules.PointsForWin, rules.PointsForDraw, rules.PointsForLoss, criteria));
             if (s.Nodes.Count > 0)
             {
                 try { await Qualify(db, league, s); }
@@ -87,18 +87,20 @@ internal static class TournamentEndpoints
     }
     private static Task<List<StandingTeam>> Approved(LeagueDb db, Guid league) => db.Set<CompetitionTeam>().Where(t => t.CompetitionId == league && t.RegistrationStatus == "APPROVED")
         .OrderBy(t => t.Id).Select(t => new StandingTeam(t.Id, t.Team.Name)).ToListAsync();
-    private static async Task<(List<StandingTeam>, CompetitionRules, List<StandingCriterion>)> Context(LeagueDb db, Guid league) =>
-        (await db.Set<CompetitionTeam>().Where(t => t.CompetitionId == league).Select(t => new StandingTeam(t.Id, t.Team.Name)).ToListAsync(),
+    private static async Task<(List<StandingTeam>, CompetitionRules, List<StandingCriterion>)> Context(LeagueDb db, Guid league, CupState state) =>
+        (await db.Set<CompetitionTeam>().Where(t => t.CompetitionId == league &&
+             (t.RegistrationStatus == "APPROVED" || state.Seeds.Contains(t.Id)))
+             .Select(t => new StandingTeam(t.Id, t.Team.Name)).ToListAsync(),
          await db.Set<CompetitionRules>().SingleAsync(r => r.CompetitionId == league),
          await db.Set<CompetitionTiebreaker>().Where(t => t.CompetitionId == league).OrderBy(t => t.Priority).Select(t => new StandingCriterion(t.CriterionCode, t.Direction)).ToListAsync());
     private static async Task Qualify(LeagueDb db, Guid league, CupState state)
     {
-        var (teams, rules, criteria) = await Context(db, league);
+        var (teams, rules, criteria) = await Context(db, league, state);
         TournamentEngine.Qualify(state, teams, rules.PointsForWin, rules.PointsForDraw, rules.PointsForLoss, criteria);
     }
     private static async Task<IResult> View(LeagueDb db, Guid league, Guid actor, CupState state)
     {
-        var (teams, rules, criteria) = await Context(db, league);
+        var (teams, rules, criteria) = await Context(db, league, state);
         return Results.Ok(new { state, teams, approvedTeams = await Approved(db, league), canManage = await ScheduleEndpoints.Allowed(db, actor, league, true),
             tables = state.Groups.Select(g => TournamentEngine.Table(g, teams, rules.PointsForWin, rules.PointsForDraw, rules.PointsForLoss, criteria)) });
     }

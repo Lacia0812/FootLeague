@@ -23,7 +23,7 @@ let server,url;
 async function request(token,route,body,status=200){
   const res=await fetch(url+route,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
   const txt=await res.text();
-  assert.equal(res.status,status,route+' '+txt);
+  assert.equal(res.status,status,route+' '+(res.headers.get('content-type')?.includes('json')?txt:txt.split(/[\r\n]/)[0]));
   return txt?JSON.parse(txt):null;
 }
 const login=async email=>(await request(null,'/auth/login',{email,password})).accessToken;
@@ -47,7 +47,12 @@ try{
     await new Promise(r=>setTimeout(r,250));
   }
   const btc=await login('btc@footleague.test');
-  const l=await league(btc,'Giải từ schema 6.1');
+  // Seed the historical schema directly: the current API model contains newer columns.
+  const legacyName='Giải từ schema 6.1', l=randomUUID();
+  sql(`INSERT INTO competitions(id,name,format_code,status,timezone,starts_on,ends_on,created_by,version)
+    SELECT '${l}','${legacyName.replaceAll("'","''")}','DOUBLE_ROUND_ROBIN','DRAFT','Asia/Ho_Chi_Minh','2027-01-01','2027-03-01',id,1 FROM users WHERE email='btc@footleague.test'`);
+  sql(`INSERT INTO competition_rules(competition_id,match_duration_minutes,slot_buffer_minutes,minimum_rest_minutes,points_for_win,points_for_draw,points_for_loss,min_players_per_team,max_players_per_team) VALUES ('${l}',105,0,0,3,1,0,11,25)`);
+  sql(`INSERT INTO role_assignments(id,user_id,competition_id,role_code) SELECT gen_random_uuid(),id,'${l}','ORGANIZER' FROM users WHERE email='btc@footleague.test'`);
   ef();
   assert.equal((await request(btc,'/competitions/'+l)).name,'Giải từ schema 6.1');
   console.log('PASS migration with existing competition',db);

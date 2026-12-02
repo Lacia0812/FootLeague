@@ -5,6 +5,56 @@ namespace FootLeague.Tests;
 
 public class TournamentTests
 {
+    [Fact]
+    public void OfficialTableUsesReverseDecisionAndSameQualifiers()
+    {
+        var ids = Teams(4); var teams = ids.Select((id, i) => new StandingTeam(id, $"T{i}")).ToList();
+        var state = TournamentEngine.Create(ids, new() { QualifyPerGroup = 1 }, true);
+        foreach (var match in state.Groups.SelectMany(g => g.Matches)) TournamentEngine.Enter(state, match.Id, Score(0, 0));
+        foreach (var group in state.Groups)
+        {
+            var raw = TournamentEngine.RawTable(group, teams, 3, 1, 0, []);
+            Assert.All(raw, row => Assert.Equal(1, row.Rank));
+            var reversed = raw.Select(r => r.TeamId).Reverse().ToList();
+            TournamentEngine.Decide(group, reversed, "Reverse default order", ids[0], raw);
+            var official = TournamentEngine.Table(group, teams, 3, 1, 0, []);
+            Assert.Equal(reversed, official.Select(r => r.TeamId));
+            Assert.Equal(new[] { 1, 2 }, official.Select(r => r.Rank));
+        }
+        TournamentEngine.Qualify(state, teams, 3, 1, 0, []);
+        Assert.Equal(state.Groups[0].Decision![0], state.Nodes[0].Home);
+        Assert.Equal(state.Groups[1].Decision![0], state.Nodes[0].Away);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FirstLegCorrectionClearsOldDecidersOrRollsBackEntireState(bool finalPlayed)
+    {
+        var s = TournamentEngine.Create(Teams(4), new() { Legs = 2, ExtraTime = true }, false);
+        var semi = s.Nodes[0]; var first = semi.Matches[0]; var second = semi.Matches[1];
+        TournamentEngine.Enter(s, first.Id, Score(1, 0));
+        TournamentEngine.Enter(s, second.Id, new() { Home = 1, Away = 0, ExtraHome = 0, ExtraAway = 0, PenaltyHome = 5, PenaltyAway = 4 });
+        var other = s.Nodes[1];
+        TournamentEngine.Enter(s, other.Matches[0].Id, Score(2, 0));
+        TournamentEngine.Enter(s, other.Matches[1].Id, Score(0, 1));
+        if (finalPlayed) TournamentEngine.Enter(s, s.Nodes.Last().Matches[0].Id, Score(1, 0));
+        var before = JsonSerializer.Serialize(s);
+        if (finalPlayed)
+        {
+            Assert.Throws<ArgumentException>(() => TournamentEngine.Enter(s, first.Id, Score(2, 0)));
+            Assert.Equal(before, JsonSerializer.Serialize(s));
+        }
+        else
+        {
+            TournamentEngine.Enter(s, first.Id, Score(2, 0));
+            Assert.Equal(first.Home, semi.Winner);
+            Assert.Null(second.Score!.PenaltyHome); Assert.Null(second.Score.ExtraHome);
+            var total = TournamentEngine.Aggregate(semi)!;
+            Assert.Equal(2, total.Home); Assert.Equal(1, total.Away);
+            Assert.Equal(first.Home, s.Nodes.Last().Home);
+        }
+    }
     private static List<Guid> Teams(int count) => Enumerable.Range(0, count).Select(_ => Guid.NewGuid()).ToList();
     private static CupScore Score(int h, int a, int? ph = null, int? pa = null) => new() { Home = h, Away = a, PenaltyHome = ph, PenaltyAway = pa };
     private static void Finish(CupState s)

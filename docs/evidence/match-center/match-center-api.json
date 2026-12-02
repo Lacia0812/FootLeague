@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "db": "footleague_smoke_5e048136359f4e50abc8441c2e1124b7",
+  "checks": [
+    "migration over previous schema and historical result",
+    "assignment permissions",
+    "draft reopen",
+    "submitted snapshot immutable",
+    "return reason and corrected minute",
+    "own goal excludes individual scoring",
+    "concurrent confirmation idempotent",
+    "save/submit concurrency",
+    "old score API blocked",
+    "public official result"
+  ]
+}

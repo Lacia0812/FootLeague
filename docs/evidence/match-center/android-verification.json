@@ -1,0 +1,45 @@
+﻿{
+    "preparedViaApi":  [
+                           "Accounts and approved roster",
+                           "Referee assignment",
+                           "Initial report submission and return reason"
+                       ],
+    "score":  {
+                  "home":  2,
+                  "away":  1
+              },
+    "matchId":  "1149c5f6-cd2c-408d-b57b-bece5756803b",
+    "version":  5,
+    "minute":  12,
+    "leagueId":  "ba06047f-9423-4df2-a2bc-53ab21c36e00",
+    "testedOnAndroid":  [
+                            "Referee login and assigned match list",
+                            "Open returned report and reason",
+                            "Edit goal minute to 12; save and submit",
+                            "Organizer login; open same match and confirm"
+                        ],
+    "device":  "emulator-5554",
+    "confirmationCount":  1,
+    "status":  "CONFIRMED",
+    "statChecks":  [
+                       "Played 1 each",
+                       "Points 3/0",
+                       "Goal difference +1/-1",
+                       "Own goal not credited to individual"
+                   ],
+    "reopenedAfterForceStop":  true,
+    "standings":  [
+                      {
+                          "teamName":  "Team A",
+                          "played":  1,
+                          "points":  3,
+                          "goalDifference":  1
+                      },
+                      {
+                          "teamName":  "Team B",
+                          "played":  1,
+                          "points":  0,
+                          "goalDifference":  -1
+                      }
+                  ]
+}
