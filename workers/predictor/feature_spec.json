@@ -1,0 +1,12 @@
+{
+  "name": "footleague-ex08-features",
+  "version": 1,
+  "label": "REGULAR_TIME_90_HOME_DRAW_AWAY",
+  "classes": ["HOME", "DRAW", "AWAY"],
+  "features": ["elo_diff", "home_adv", "form_diff", "gf_diff", "ga_diff", "strength_diff"],
+  "elo": {"initial": 1500, "k": 20, "home_advantage": 60, "scale": 400},
+  "form": {"window": 5, "prior_points": 1, "max_points_per_match": 3},
+  "goals": {"prior_matches": 3, "prior_goals": 1.3},
+  "home_advantage_rule": "LEAGUE_SEASON_ONLY",
+  "history_rule": "official PLAYED matches with kickoff strictly before the target kickoff; 90-minute scores only"
+}

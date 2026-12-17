@@ -1,0 +1,38 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+coverage/
+playwright-report/
+test-results/
+*.jks
+*.keystore
+local.properties
+key.properties
+.idea/
+.vscode/
+*.iml
+evidence/P01/private/
+
+# Local DB backups (P20 data reset)
+backups/
+
+# Java heap dumps from Gradle out-of-memory runs
+*.hprof
+
+# Firebase / service-account keys (FR-31): never commit, keep them outside the repo
+secrets/
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*
+*service-account*.json
+*serviceAccount*.json
+*.pem
+*.p12

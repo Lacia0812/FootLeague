@@ -1,0 +1,22 @@
+{
+  "name": "footleague",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/api"
+  ],
+  "engines": {
+    "node": "24.15.0",
+    "npm": "11.12.1"
+  },
+  "packageManager": "npm@11.12.1",
+  "scripts": {
+    "build": "npm run build -w @footleague/api",
+    "lint": "npm run lint -w @footleague/api",
+    "test": "npm run test -w @footleague/api",
+    "start": "npm run start -w @footleague/api"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.56.1"
+  }
+}

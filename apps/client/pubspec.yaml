@@ -1,0 +1,51 @@
+name: footleague_client
+description: FootLeague Web and Android client.
+publish_to: none
+version: 1.0.4+5
+environment:
+  sdk: '>=3.9.2 <3.10.0'
+  flutter: '3.35.4'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+  flutter_riverpod: 3.0.3
+  go_router: 16.2.4
+  dio: 5.9.0
+  web: 1.1.1
+  flutter_secure_storage: 9.2.4
+  socket_io_client: ^3.1.6
+  shared_preferences: ^2.5.5
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
+  image_picker: ^1.2.2
+  google_sign_in_android: ^7.2.11
+  google_sign_in_platform_interface: ^3.1.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: 5.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/brand/logo.png
+    - assets/brand/google-g.png
+    - assets/data/vn-areas.json
+    - assets/teams/
+    - assets/teams/small/
+  # Be Vietnam Pro, SIL Open Font License 1.1 (assets/fonts/OFL.txt); source github.com/google/fonts/ofl/bevietnampro. See docs/UI-references.md.
+  fonts:
+    - family: BeVietnamPro
+      fonts:
+        - asset: assets/fonts/BeVietnamPro-Regular.ttf
+        - asset: assets/fonts/BeVietnamPro-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/BeVietnamPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/BeVietnamPro-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BeVietnamPro-ExtraBold.ttf
+          weight: 800

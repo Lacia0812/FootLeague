@@ -1,0 +1,22 @@
+// FootLeague shared UI kit (P20).
+export 'area_picker.dart';
+export 'badges.dart';
+export 'brand_mark.dart';
+export 'cards.dart';
+export 'labels.dart';
+export 'layout.dart';
+export 'motion.dart';
+export 'page_bar.dart';
+export 'site_footer.dart';
+export 'standings_table.dart';
+export 'states.dart';
+export 'team_crest.dart';
+export '../../core/theme/app_theme.dart';
+export 'effects.dart';
+export 'keeper.dart';
+export 'night_scene.dart';
+export 'feature_gate.dart';
+export 'decor.dart';
+export 'groups.dart';
+export 'dialogs.dart';
+export 'theme_toggle.dart';
