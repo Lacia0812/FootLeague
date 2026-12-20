@@ -59,7 +59,8 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
   Future<void> _load() async {
     final reg = Map<String, dynamic>.from((await auth.dio.get('registrations/${widget.id}')).data as Map);
     _reg = reg;
-    if (reg['viewer'] == 'manager') {
+    final actions = reg['actions'] as Map?;
+    if (actions == null ? reg['viewer'] == 'manager' : actions['canEdit'] == true) {
       _players = (await auth.dio.get('teams/${reg['teamId']}/players')).data as List;
       _selected.clear();
       for (final i in (reg['roster'] as List).cast<Map>()) {
@@ -69,25 +70,51 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
     }
   }
 
-  Future<void> _post(String path, Map<String, dynamic> body) => run(() async { await auth.dio.post('registrations/${widget.id}/$path', data: body); await _load(); });
+  Future<void> _post(String path, Map<String, dynamic> body, [String? done]) => run(() async {
+    await auth.dio.post('registrations/${widget.id}/$path', data: body); await _load();
+    if (done != null && mounted) showDone(context, done);
+  });
+  Future<void> _saveRoster() async {
+    final items = [for (final id in _selected) {'playerId': id, 'shirtNo': int.tryParse(_shirts[id]?.text ?? '') ?? 0}];
+    await auth.dio.put('registrations/${widget.id}/roster', data: {'items': items, 'expectedVersion': _reg?['version']});
+    await _load();
+  }
+  /// P22.46: the server submits the SAVED roster, so the list on screen is saved first and the new version is used.
+  Future<void> _submit() async {
+    if (!await confirmAction(context, 'Nộp hồ sơ?', detail: 'Danh sách đang chọn (${_selected.length} cầu thủ) sẽ được lưu rồi gửi Ban tổ chức duyệt. Sau khi nộp bạn không sửa được, trừ khi Ban tổ chức yêu cầu bổ sung.', action: 'Lưu và nộp') || !mounted) return;
+    await run(() async {
+      await _saveRoster();
+      await auth.dio.post('registrations/${widget.id}/submit', data: {'expectedVersion': _reg?['version']}); await _load();
+      if (mounted) showDone(context, 'Đã nộp hồ sơ, chờ Ban tổ chức duyệt.');
+    });
+  }
+  Future<void> _decide(String decision, String title, String detail, String done, String reason, Object? version) async {
+    if (!await confirmAction(context, title, detail: '$detail\nLý do: $reason', danger: decision == 'REJECT') || !mounted) return;
+    await _post('decision', {'decision': decision, 'expectedVersion': version, 'reason': reason}, done);
+  }
 
   @override
   Widget build(BuildContext context) {
     final reg = _reg; final manager = reg?['viewer'] == 'manager';
-    final editable = manager && ['DRAFT', 'NEEDS_UPDATE'].contains(reg?['status']);
+    final actions = reg?['actions'] as Map?;
+    bool allowed(String key, bool legacy) => actions == null ? legacy : actions[key] == true;
+    final editable = allowed('canEdit', manager && ['DRAFT', 'NEEDS_UPDATE'].contains(reg?['status']));
+    final canSubmit = allowed('canSubmit', editable);
+    final canReopen = allowed('canReopen', manager && reg?['status'] == 'WITHDRAWN' && reg?['seasonStatus'] != 'CANCELLED');
     final version = reg?['version'];
     final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme;
     final reason = _reason.text.trim();
-    final canDecide = !manager && reg?['status'] == 'SUBMITTED';
-    final canException = !manager && ['DRAFT', 'NEEDS_UPDATE', 'SUBMITTED'].contains(reg?['status']) && reg?['exceptionGranted'] != true;
-    final canWithdraw = manager && ['DRAFT', 'SUBMITTED', 'NEEDS_UPDATE'].contains(reg?['status']);
+    final canReview = allowed('canReview', reg?['viewer'] == 'organizer');
+    final canDecide = canReview && reg?['status'] == 'SUBMITTED';
+    final canException = allowed('canGrantException', reg?['viewer'] == 'organizer') && ['DRAFT', 'NEEDS_UPDATE', 'SUBMITTED'].contains(reg?['status']) && reg?['exceptionGranted'] != true;
+    final canWithdraw = allowed('canWithdraw', manager && ['DRAFT', 'SUBMITTED', 'NEEDS_UPDATE'].contains(reg?['status']));
     final roster = ((reg?['roster'] as List?) ?? const []).cast<Map>().toList()
       ..sort((a, b) => ((a['shirtNo'] as num?) ?? 999).compareTo((b['shirtNo'] as num?) ?? 999));
     return Scaffold(
       appBar: PageBar(maxWidth: 1000, title: Text(reg == null ? 'Hồ sơ' : '${reg['teamName']} → ${reg['seasonName']}'), leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go(manager ? '/teams' : reg?['seasonId'] != null ? '/manage/${reg!['seasonId']}/registrations' : '/manage'))),
       body: PageBody(maxWidth: 1000, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: c.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Text(notice!)))),
+        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(notice!))),
         if (reg != null) ...[
           const SizedBox(height: Space.sm),
           Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -105,6 +132,8 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
             ])),
             _stat(context, '${editable ? _selected.length : roster.length}', 'cầu thủ'),
           ]))),
+          if (actions?['selfReviewBlocked'] == true)
+            const NoticeBanner('Bạn quản lý đội này nên không thể tự duyệt hồ sơ. Một thành viên khác của Ban tổ chức cần duyệt.', error: false),
           if (canDecide || canException) Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [Icon(Icons.gavel_rounded, color: c.primary), const SizedBox(width: Space.sm), Text('Quyết định của Ban tổ chức', style: t.titleMedium)]),
             const SizedBox(height: Space.md),
@@ -113,15 +142,15 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
             Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
               if (canDecide) ...[
                 FilledButton.icon(onPressed: busy ? null : () => _post('decision', {'decision': 'APPROVE', 'expectedVersion': version, 'reason': reason}), icon: const Icon(Icons.check_rounded), label: const Text('Duyệt')),
-                OutlinedButton(onPressed: busy || reason.length < 5 ? null : () => _post('decision', {'decision': 'NEEDS_UPDATE', 'expectedVersion': version, 'reason': reason}), child: const Text('Yêu cầu bổ sung')),
-                OutlinedButton(onPressed: busy || reason.length < 5 ? null : () => _post('decision', {'decision': 'REJECT', 'expectedVersion': version, 'reason': reason}), style: OutlinedButton.styleFrom(foregroundColor: c.error), child: const Text('Từ chối')),
+                OutlinedButton(onPressed: busy || reason.length < 5 ? null : () => _decide('NEEDS_UPDATE', 'Yêu cầu đội bổ sung hồ sơ?', 'Hồ sơ trở về cho quản lý đội sửa và nộp lại.', 'Đã yêu cầu đội bổ sung hồ sơ.', reason, version), child: const Text('Yêu cầu bổ sung')),
+                OutlinedButton(onPressed: busy || reason.length < 5 ? null : () => _decide('REJECT', 'Từ chối hồ sơ?', 'Đội sẽ không được tham gia mùa giải này với hồ sơ hiện tại.', 'Đã từ chối hồ sơ.', reason, version), style: OutlinedButton.styleFrom(foregroundColor: c.error), child: const Text('Từ chối')),
               ],
-              if (canException) TextButton(onPressed: busy || reason.length < 5 ? null : () => _post('exception', {'reason': reason}), child: const Text('Cho phép ngoại lệ (quá hạn/vượt số đội)')),
+              if (canException) TextButton(onPressed: busy || reason.length < 5 ? null : () async { if (await confirmAction(context, 'Cho phép ngoại lệ?', detail: 'Hồ sơ được xét dù quá hạn hoặc vượt số đội.\nLý do: $reason') && mounted) await _post('exception', {'reason': reason}, 'Đã cho phép ngoại lệ.'); }, child: const Text('Cho phép ngoại lệ (quá hạn/vượt số đội)')),
             ]),
           ]))),
           if (reg['viewer'] == 'organizer' && (reg['identityReviews'] as List).isNotEmpty) Card(color: c.tertiaryContainer.withValues(alpha: .5), child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [Icon(Icons.person_search_outlined, color: c.tertiary), const SizedBox(width: Space.sm), Text('Nghi trùng danh tính', style: t.titleMedium)]),
-            for (final v in (reg['identityReviews'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('Đối chiếu: ${v['status']} — ${v['evidence']}')),
+            for (final v in (reg['identityReviews'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('${const {'PENDING': 'Chờ đối chiếu', 'SAME_PERSON': 'Cùng một người', 'DIFFERENT_PERSON': 'Khác người', 'RESOLVED': 'Đã xử lý'}[v['status']] ?? 'Đang đối chiếu'} — ${v['evidence']}')),
             const SizedBox(height: Space.sm),
             const Text('Quyết định ở danh sách "Đối chiếu danh tính" của mùa giải.'),
           ]))),
@@ -137,9 +166,7 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
             ]])),
             const SizedBox(height: Space.md),
             Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [FilledButton(onPressed: busy ? null : () => run(() async {
-              final items = [for (final id in _selected) {'playerId': id, 'shirtNo': int.tryParse(_shirts[id]?.text ?? '') ?? 0}];
-              await auth.dio.put('registrations/${widget.id}/roster', data: {'items': items, 'expectedVersion': version});
-              await _load(); notice = 'Đã lưu danh sách nháp.';
+              await _saveRoster(); if (!context.mounted) return; showDone(context, 'Đã lưu danh sách nháp.');
             }), child: const Text('Lưu danh sách')),
             OutlinedButton(key: const Key('open-import'), onPressed: busy ? null : () => context.go('/registrations/${widget.id}/import'), child: const Text('Nhập danh sách từ CSV'))]),
           ] else if (roster.isEmpty)
@@ -148,16 +175,22 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
             CardGrid(minTileWidth: 280, spacing: Space.sm, children: [
               for (final i in roster) _PlayerTile(no: i['shirtNo'], name: i['snapshot']?['displayName'] as String? ?? 'Cầu thủ', position: i['snapshot']?['position'] as String?, birthDate: i['snapshot']?['birthDate'] as String?),
             ]),
-          if (manager && (editable || canWithdraw)) ...[
+          if (canSubmit || canWithdraw) ...[
             const SizedBox(height: Space.lg),
             if (canWithdraw) ...[
               TextField(controller: _reason, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Lý do rút hồ sơ (nếu muốn rút)')),
               const SizedBox(height: Space.sm),
             ],
             Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-              if (editable) FilledButton(onPressed: busy ? null : () => _post('submit', {'expectedVersion': version}), child: const Text('Nộp hồ sơ')),
-              if (canWithdraw) OutlinedButton(onPressed: busy || reason.length < 5 ? null : () => _post('withdraw', {'expectedVersion': version, 'reason': reason}), child: const Text('Rút hồ sơ')),
+              if (canSubmit) FilledButton(onPressed: busy ? null : _submit, child: const Text('Nộp hồ sơ')),
+              if (canWithdraw) OutlinedButton(onPressed: busy || reason.length < 5 ? null : () async { if (await confirmAction(context, 'Rút hồ sơ?', detail: 'Đội rút khỏi mùa giải này. Bạn chỉ mở lại được khi mùa giải còn mở đăng ký và chưa quá hạn.\nLý do: $reason', action: 'Rút hồ sơ', danger: true) && mounted) await _post('withdraw', {'expectedVersion': version, 'reason': reason}, 'Đã rút hồ sơ.'); }, child: const Text('Rút hồ sơ')),
             ]),
+          ],
+          if (canReopen || (manager && reg['status'] == 'WITHDRAWN')) ...[
+            const SizedBox(height: Space.lg),
+            NoticeBanner(reg['seasonStatus'] == 'CANCELLED' ? 'Mùa giải đã hủy nên không thể mở lại hồ sơ.' : 'Hồ sơ đã rút. Nếu mùa giải còn mở đăng ký và chưa quá hạn, bạn có thể mở lại để sửa và nộp lại.', error: false),
+            const SizedBox(height: Space.sm),
+            if (canReopen) Align(alignment: Alignment.centerLeft, child: FilledButton.tonal(onPressed: busy ? null : () => _post('reopen', {'expectedVersion': version}, 'Đã mở lại hồ sơ. Hãy kiểm tra danh sách rồi nộp lại.'), child: const Text('Mở lại hồ sơ'))),
           ],
           const SizedBox(height: Space.lg),
         ],
@@ -201,7 +234,7 @@ class _SeasonRegistrationsPageState extends ConsumerState<SeasonRegistrationsPag
       appBar: PageBar(maxWidth: 1100, title: const Text('Hồ sơ đăng ký'), leading: BackButton(onPressed: () => context.go('/manage/${widget.seasonId}'))),
       body: PageBody(maxWidth: 1100, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(notice!))),
+        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(notice!))),
         SectionHeader('Hồ sơ (${_rows.length})', subtitle: (counts['SUBMITTED'] ?? 0) > 0 ? '${counts['SUBMITTED']} hồ sơ đang chờ duyệt — mở từng hồ sơ để xem danh sách và quyết định.' : 'Không có hồ sơ chờ duyệt.'),
         if (_rows.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
           ChoiceChip(label: Text('Tất cả (${_rows.length})'), selected: _status == null, onSelected: (_) => setState(() => _status = null)),
@@ -214,10 +247,9 @@ class _SeasonRegistrationsPageState extends ConsumerState<SeasonRegistrationsPag
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r['teamName'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Row(children: [
-                Icon(Icons.groups_outlined, size: 16, color: c.onSurfaceVariant), const SizedBox(width: 4),
-                Text('${r['players']} cầu thủ', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-                if ((r['pendingIdentityReviews'] as int) > 0) ...[const SizedBox(width: Space.sm), Icon(Icons.warning_amber_rounded, size: 16, color: c.tertiary), Text(' ${r['pendingIdentityReviews']} nghi trùng', style: t.bodySmall?.copyWith(color: c.tertiary))],
+              Wrap(spacing: Space.sm, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.groups_outlined, size: 16, color: c.onSurfaceVariant), const SizedBox(width: 4), Text('${r['players']} cầu thủ', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant))]),
+                if ((r['pendingIdentityReviews'] as int) > 0) Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.warning_amber_rounded, size: 16, color: c.tertiary), Text(' ${r['pendingIdentityReviews']} nghi trùng', style: t.bodySmall?.copyWith(color: c.tertiary))]),
               ]),
               const SizedBox(height: Space.xs),
               StatusBadge(registrationLabels[r['status']] ?? '${r['status']}', tone: registrationTone(r['status'] as String?)),

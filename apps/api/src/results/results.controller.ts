@@ -14,6 +14,12 @@ export class ResultsController {
   constructor(private readonly sessions: Sessions, private readonly results: ResultsService, private readonly discipline: DisciplineService) {}
   private who(req: Request) { return this.sessions.authenticate(req.header('authorization')); }
 
+  @Get('matches/:id/report-context')
+  async reportContext(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    res.setHeader('Cache-Control', 'no-store');
+    return this.results.reportContext(await this.who(req), id);
+  }
+
   @Post('matches/:id/report') async report(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(201); return this.results.submitReport(await this.who(req), id, b ?? {}, rid(res)); }
   @Post('matches/:id/report/return') async ret(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); return this.results.returnReport(await this.who(req), id, b ?? {}, rid(res)); }
   @Post('matches/:id/confirm') async confirm(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); return this.results.confirm(await this.who(req), id, b ?? {}, rid(res)); }

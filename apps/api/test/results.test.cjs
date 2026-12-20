@@ -59,7 +59,7 @@ test('P11 results: report -> confirm, official-only aggregates, discipline, admi
     const mgr = await f.actor(false); const awayTeam = (await db.query('SELECT team_id FROM season_teams WHERE id=$1', [m1.away])).rows[0].team_id;
     await db.query("INSERT INTO role_bindings(user_id,role,scope_type,team_id) VALUES($1,'TEAM_MANAGER','TEAM',$2)", [mgr.user, awayTeam]);
     assert.equal((await call(ref, 'POST', `seasons/${s.id}/appeals`, { disciplineId: dis[0].id, body: 'Khiếu nại không có quyền' })).status, 403);
-    assert.equal((await call(mgr, 'POST', `seasons/${s.id}/appeals`, { disciplineId: dis[0].id, body: 'ngắn' })).status, 422);
+    assert.equal((await call(mgr, 'POST', `seasons/${s.id}/appeals`, { disciplineId: dis[0].id, body: 'ab' })).status, 422);
     const appeal = await ok(call(mgr, 'POST', `seasons/${s.id}/appeals`, { disciplineId: dis[0].id, body: 'Thẻ vàng thứ hai được ghi nhầm cầu thủ' }), 201);
     const listed = (await ok(call(org2, 'GET', `seasons/${s.id}/discipline`))).appeals.find(a => a.id === appeal.id); assert.equal(listed.status, 'OPEN');
     assert.equal((await call(mgr, 'POST', `seasons/${s.id}/appeals/${appeal.id}/decide`, { outcome: 'REJECTED', decision: 'tự duyệt', expectedVersion: listed.version })).status, 403);

@@ -68,6 +68,7 @@ class _TeamsPageState extends ConsumerState<TeamsPage> with ApiPage {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${r['seasonName']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 Text('${r['teamName']}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                if (r['seasonStatus'] == 'CANCELLED') Text('Mùa giải đã hủy', style: t.bodySmall?.copyWith(color: c.error, fontWeight: FontWeight.w600)),
                 const SizedBox(height: Space.xs),
                 StatusBadge(registrationLabels[r['status']] ?? '${r['status']}', tone: _regTone(r['status'] as String?)),
               ])),
@@ -214,11 +215,11 @@ class _TeamPageState extends ConsumerState<TeamPage> with ApiPage {
         Row(mainAxisSize: MainAxisSize.min, children: [
           Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: TeamCrest(name: _team!['name'] as String, size: 72)),
           const SizedBox(width: Space.lg),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text('ĐỘI CỦA TÔI', style: t.labelSmall?.copyWith(color: Colors.white70, letterSpacing: 1.6, fontWeight: FontWeight.w700)),
-            Text(_team!['name'] as String, style: t.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+            Text(_team!['name'] as String, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
             if ((_team!['locality'] as String?)?.isNotEmpty == true) Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.place_outlined, size: 16, color: Colors.white70), const SizedBox(width: 4), Text(_team!['locality'] as String, style: t.bodyMedium?.copyWith(color: Colors.white70))]),
-          ]),
+          ])),
         ]),
         Wrap(spacing: Space.xl, runSpacing: Space.md, crossAxisAlignment: WrapCrossAlignment.center, children: [
           stat('${ps.length}', 'cầu thủ'), stat('${n('GK')}·${n('DEF')}·${n('MID')}·${n('FWD')}', 'TM·HV·TV·TĐ'), stat('$linked', 'đã liên kết'), stat('${_mine.length}', 'hồ sơ giải'),
@@ -253,9 +254,14 @@ class _TeamPageState extends ConsumerState<TeamPage> with ApiPage {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             StatusBadge(registrationLabels[r['status']] ?? '${r['status']}', tone: regTone(r['status'] as String?)),
             const SizedBox(height: 4), Text('${r['seasonName']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            if (r['seasonStatus'] == 'CANCELLED') Text('Mùa giải đã hủy', style: t.bodySmall?.copyWith(color: c.error, fontWeight: FontWeight.w600)),
           ]))]),
         const SizedBox(height: Space.md),
-        Align(alignment: Alignment.centerRight, child: TextButton.icon(onPressed: () => context.go('/registrations/${r['id']}'), icon: const Icon(Icons.arrow_forward), label: Text('Mở hồ sơ (${registrationLabels[r['status']] ?? r['status']})'))),
+        Align(alignment: Alignment.centerRight, child: Wrap(alignment: WrapAlignment.end, spacing: Space.sm, children: [
+          // P22.46: a team manager reaches the season's discipline decisions to file an appeal.
+          if (r['status'] == 'APPROVED' && r['seasonStatus'] != 'CANCELLED') TextButton.icon(onPressed: () => context.go('/manage/${r['seasonId']}/results'), icon: const Icon(Icons.gavel_outlined), label: const Text('Kỷ luật và khiếu nại')),
+          TextButton.icon(onPressed: () => context.go('/registrations/${r['id']}'), icon: const Icon(Icons.arrow_forward), label: Text('Mở hồ sơ (${registrationLabels[r['status']] ?? r['status']})')),
+        ])),
       ])))),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -298,7 +304,7 @@ class _TeamPageState extends ConsumerState<TeamPage> with ApiPage {
         Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(999)),
             child: Text(positionLabels[p['position']] ?? 'Cầu thủ', style: t.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700))),
-          if (p['birthDate'] != null) Text('sinh ${p['birthDate']}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+          if (p['birthDate'] != null) Text('sinh ${ymdLabel(p['birthDate'])}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
           if (linked) Tooltip(message: 'Đã liên kết tài khoản — cầu thủ tự báo tham gia trận', child: Row(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.link, size: 14, color: AppColors.success), const SizedBox(width: 2), Text('Đã liên kết', style: t.labelSmall?.copyWith(color: AppColors.success, fontWeight: FontWeight.w700))])),
         ]),

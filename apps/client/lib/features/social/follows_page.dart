@@ -81,7 +81,7 @@ class _FollowsPageState extends ConsumerState<FollowsPage> with ApiPage {
       appBar: PageBar(maxWidth: 800, title: const Text('Theo dõi')),
       body: PageBody(maxWidth: 800, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(notice!))),
+        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(notice!))),
         Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('Bạn nhận thông báo khi giải hoặc đội đang theo dõi có kết quả chính thức hoặc tin mới.', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
         if (!busy && _rows.isEmpty) Padding(padding: const EdgeInsets.only(top: Space.md), child: Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Row(children: [
           Icon(Icons.star_outline, size: 32, color: c.primary), const SizedBox(width: Space.md),

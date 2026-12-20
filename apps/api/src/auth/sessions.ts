@@ -26,7 +26,12 @@ export class Sessions {
     return this.store.transaction(async c => {
       await expireLocks(c, candidate.id); // a timed lock that has passed no longer blocks the login
       const user = (await c.query("SELECT id FROM users WHERE id=$1 AND password_hash=$2 AND status='ACTIVE' AND email_verified_at IS NOT NULL FOR UPDATE", [candidate.id, candidate.password_hash])).rows[0];
-      if (!user) throw unauthorized();
+      if (!user) {
+        // Correct password on a locked account: say so (the password proved ownership, so this leaks nothing to strangers).
+        const locked = (await c.query("SELECT locked_until FROM users WHERE id=$1 AND status='LOCKED'", [candidate.id])).rows[0];
+        if (locked) throw new AuthError('ACCOUNT_LOCKED', 'This account is locked', 403, {}, { lockedUntil: locked.locked_until ?? null });
+        throw unauthorized();
+      }
       return this.open(c, user.id, label, web);
     });
   }

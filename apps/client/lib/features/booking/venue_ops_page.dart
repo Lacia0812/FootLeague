@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../shared/ui/states.dart';
+import '../../shared/ui/labels.dart';
+import '../../shared/ui/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../teams/teams_pages.dart' show ApiPage;
@@ -45,17 +48,18 @@ class _VenueOpsPageState extends ConsumerState<VenueOpsPage> with ApiPage {
       appBar: PageBar(maxWidth: 852, title: const Text('Vận hành sân'), leading: BackButton(onPressed: () => context.go('/dashboard'))),
       body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 900), child: ListView(padding: const EdgeInsets.all(24), children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
+        if (notice != null) Semantics(liveRegion: true, child: NoticeBanner(notice!)),
         if (!busy && _venues.isEmpty) const Text('Tài khoản này chưa được gán sân nào để vận hành.'),
         if (_venues.isNotEmpty) ...[
+          // P22.46: venue picker on its own line, date navigation below, so neither is squeezed on a 360 px phone.
+          DropdownButton<String>(isExpanded: true, value: _venueId, items: [for (final v in _venues.cast<Map>()) DropdownMenuItem(value: v['id'] as String, child: Text('${v['name']} (${v['role'] == 'OWNER' ? 'Chủ sân' : 'Nhân viên'})'))],
+              onChanged: busy ? null : (v) => run(() async { _venueId = v; await _loadCalendar(); })),
           Row(children: [
-            Expanded(child: DropdownButton<String>(isExpanded: true, value: _venueId, items: [for (final v in _venues.cast<Map>()) DropdownMenuItem(value: v['id'] as String, child: Text('${v['name']} (${v['role'] == 'OWNER' ? 'Chủ sân' : 'Nhân viên'})'))],
-              onChanged: busy ? null : (v) => run(() async { _venueId = v; await _loadCalendar(); }))),
             IconButton(tooltip: 'Ngày trước', onPressed: busy ? null : () => run(() async { _date = addDays(_date, -1); await _loadCalendar(); }), icon: const Icon(Icons.chevron_left)),
-            Text(_date), IconButton(tooltip: 'Ngày sau', onPressed: busy ? null : () => run(() async { _date = addDays(_date, 1); await _loadCalendar(); }), icon: const Icon(Icons.chevron_right)),
+            Expanded(child: Text(ymdLabel(_date), textAlign: TextAlign.center)), IconButton(tooltip: 'Ngày sau', onPressed: busy ? null : () => run(() async { _date = addDays(_date, 1); await _loadCalendar(); }), icon: const Icon(Icons.chevron_right)),
             IconButton(tooltip: 'Tải lại', onPressed: busy ? null : () => run(_loadCalendar), icon: const Icon(Icons.refresh)),
           ]),
-          if (venue != null) Text(venue['bookingEnabled'] == true ? 'Đang mở đặt sân • chính sách phiên bản ${venue['cancellationPolicy']?['version'] ?? '-'}' : 'Chưa mở đặt sân (cấu hình giá và chính sách bằng API quản trị sân).'),
+          if (venue != null) Text(venue['bookingEnabled'] == true ? 'Đang mở đặt sân • chính sách phiên bản ${venue['cancellationPolicy']?['version'] ?? '-'}' : 'Chưa mở đặt sân. Vào Cho thuê sân → chọn sân để thêm bảng giá, công bố chính sách hủy/đổi rồi bật Mở đặt sân.'),
           const SizedBox(height: 8),
           Text('Lịch trong ngày', style: Theme.of(context).textTheme.titleLarge),
           if (_bookings.isEmpty && _occupancy.isEmpty && !busy) const Text('Không có đặt sân, trận hay bảo trì trong ngày.'),
@@ -66,7 +70,7 @@ class _VenueOpsPageState extends ConsumerState<VenueOpsPage> with ApiPage {
             isThreeLine: false, onTap: () => context.go('/bookings/${b['id']}'),
             trailing: b['status'] == 'HELD' ? Wrap(spacing: 4, children: [
               IconButton(tooltip: 'Xác nhận', onPressed: busy ? null : () => _quick(b, 'confirm'), icon: const Icon(Icons.check_circle_outline)),
-              IconButton(tooltip: 'Từ chối', onPressed: busy ? null : () => _quick(b, 'reject', {'reason': 'Chủ sân từ chối'}), icon: const Icon(Icons.cancel_outlined)),
+              IconButton(tooltip: 'Từ chối', onPressed: busy ? null : () async { final reason = await askReason(context, 'Từ chối yêu cầu đặt sân?', detail: 'Khách sẽ nhận thông báo kèm lý do này.', action: 'Từ chối'); if (reason != null && mounted) await _quick(b, 'reject', {'reason': reason}); }, icon: const Icon(Icons.cancel_outlined)),
             ]) : const Icon(Icons.chevron_right),
           )),
           const Divider(height: 32),
@@ -99,8 +103,8 @@ class _ReportTable extends StatelessWidget {
       ('Phí hủy ghi nhận', formatVnd(c['cancellationCharges'] as num)), ('Thu ròng đã ghi nhận tay', formatVnd(c['netRecordedPayments'] as num)),
     ];
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('DEMO • ${report['range']['from']} → ${report['range']['to']} (${report['range']['days']} ngày)', style: Theme.of(context).textTheme.titleSmall),
-      for (final r in rows) Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(r.$1), Text(r.$2)]),
+      Text('Báo cáo ${ymdLabel(report['range']['from'])} → ${ymdLabel(report['range']['to'])} (${report['range']['days']} ngày, số liệu mô phỏng)', style: Theme.of(context).textTheme.titleSmall),
+      for (final r in rows) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: Text(r.$1)), const SizedBox(width: 12), Text(r.$2, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600))])),
     ])));
   }
 }

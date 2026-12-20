@@ -17,8 +17,8 @@ void main() {
     expect(scoreText({'home': 2, 'away': 1}), '2 – 1');
   });
   test('official score and bracket grouping', () {
-    expect(officialScore(null), 'vs');
-    expect(officialScore({'regular': {'home': 1, 'away': 1}, 'extra': {'home': 0, 'away': 0}, 'shootout': {'home': 5, 'away': 4}}), '1 – 1 (pen 5–4)');
+    expect(officialScore(null), '–');
+    expect(officialScore({'regular': {'home': 1, 'away': 1}, 'extra': {'home': 0, 'away': 0}, 'shootout': {'home': 5, 'away': 4}}), '1 – 1 (luân lưu 5–4)');
     final r = bracketRounds([{'kind': 'KNOCKOUT', 'round': 2}, {'kind': 'KNOCKOUT', 'round': 1}, {'kind': 'LEAGUE', 'round': 1}]);
     expect(r.keys.toList(), [1, 2]); expect(r[1]!.length, 1);
     expect([for (var i = 3; i >= 0; i--) bracketRoundName(i, 4 - i)], ['Vòng 1', 'Tứ kết', 'Bán kết', 'Chung kết']);

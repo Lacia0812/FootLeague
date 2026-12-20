@@ -335,7 +335,7 @@ class _VenueDetailPageState extends ConsumerState<VenueDetailPage> {
   Future<void> _moveTo() async {
     final range = _range; final b = _moving; if (range == null || b == null) return;
     final reason = TextEditingController(text: 'Khách đổi giờ');
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: const Text('Đổi sang giờ này?'),
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(scrollable: true, title: const Text('Đổi sang giờ này?'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Từ ${rangeLabel(b['startsAt'] as String, b['endsAt'] as String)}'),
         Text('Sang ${hhmm(range.start)} – ${hhmm(range.end)} ${dayChipLabel(_date)} (ước tính ${formatVnd(range.estimate)})'),
@@ -389,7 +389,7 @@ class _VenueDetailPageState extends ConsumerState<VenueDetailPage> {
             leading: const Icon(Icons.edit_calendar),
             title: Text('Đang đổi giờ lượt ${_moving!['code']} · ${_moving!['pitchName']}'),
             subtitle: Text('Giờ hiện tại: ${rangeLabel(_moving!['startsAt'] as String, _moving!['endsAt'] as String)}. Chọn khung trống mới trên cùng sân con (khung hiện tại hiển thị là đã đặt).'),
-            trailing: TextButton(onPressed: () => context.go('/bookings/${_moving!['id']}'), child: const Text('Thôi')),
+            trailing: TextButton(onPressed: () => context.go('/bookings/${_moving!['id']}'), child: const Text('Hủy đổi giờ')),
           ))),
           SectionHeader('Lịch trống', subtitle: 'Chọn ô trống đầu tiên rồi ô cuối cùng (cùng một sân, liền nhau). Lịch đọc trực tiếp từ máy chủ${_loadedAt == null ? '' : ' · cập nhật ${two(_loadedAt!.hour)}:${two(_loadedAt!.minute)}:${two(_loadedAt!.second)}'}.',
             action: IconButton(tooltip: 'Tải lại lịch trống', onPressed: _busy ? null : _load, icon: const Icon(Icons.refresh))),

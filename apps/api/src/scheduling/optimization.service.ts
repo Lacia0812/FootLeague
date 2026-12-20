@@ -118,7 +118,7 @@ export class OptimizationService {
   async accept(identity: Identity, seasonId: string, jobId: string, input: unknown, requestId: string) {
     await this.authorize(identity, seasonId); uuid(jobId);
     const reason = String(object(input, ['reason']).reason ?? '').trim(); if (reason.length < 3 || reason.length > 300) throw invalid('reason', '3–300 characters');
-    return this.store.transaction(async c => {
+    const accepted = await this.store.transaction(async c => {
       await c.query("SELECT pg_advisory_xact_lock(hashtextextended('season-schedule:'||$1,0))", [seasonId]);
       const season = await this.schedules.season(c, seasonId, true);
       const job = (await c.query('SELECT * FROM optimization_jobs WHERE id=$1 AND season_id=$2 FOR UPDATE', [jobId, seasonId])).rows[0];
@@ -128,7 +128,7 @@ export class OptimizationService {
       if (!['OPTIMAL', 'FEASIBLE'].includes(job.status) || !cand || !cand.validated_at || cand.hard_violations > 0) throw conflict('NO_USABLE_CANDIDATE', 'This job has no validated plan to accept');
       const v = await this.schedules.version(c, seasonId, meta.versionId, true); this.schedules.editable(v);
       const { ctx, hash } = await this.schedules.context(c, season, meta.versionId);
-      if (hash !== meta.ctxHash) { await c.query("UPDATE optimization_jobs SET status='STALE' WHERE id=$1", [jobId]); throw conflict('STALE_OPTIMIZATION', 'Inputs changed after this plan was computed; run the optimisation again'); }
+      if (hash !== meta.ctxHash) { await c.query("UPDATE optimization_jobs SET status='STALE' WHERE id=$1", [jobId]); return null; }
       const plan: Assignment[] = (cand.schedule.assignments as Row[]).map(a => ({ matchId: a.matchId, startsAt: ms(a.startsAt), endsAt: ms(a.endsAt), pitchId: a.pitchId, refereeTeamId: a.refereeTeamId }));
       const final = [...ctx.locked.values(), ...plan];
       const violations = validateSchedule(ctx, final, { complete: true });
@@ -139,6 +139,7 @@ export class OptimizationService {
       await this.permissions.audit(c, identity.userId, 'OPTIMIZATION_ACCEPTED', 'season', seasonId, null, { jobId, versionId: meta.versionId, assigned: plan.length, modelVersion: job.model_version, seed: job.seed, inputHash: job.input_hash }, reason, requestId);
       return { versionId: meta.versionId, assigned: plan.length, next: 'Validate and publish the draft to make it official' };
     });
+    if (!accepted) throw conflict('STALE_OPTIMIZATION', 'Inputs changed after this plan was computed; run the optimisation again');
+    return accepted;
   }
 }
-

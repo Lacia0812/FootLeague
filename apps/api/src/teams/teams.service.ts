@@ -62,7 +62,7 @@ export class TeamsService {
     const name = person(b.name, 'name', 2, 100);
     // Any authenticated account may found a team; the creator becomes its first manager (a new scope, no privilege over existing data).
     const mine = (await this.store.pool.query('SELECT count(*)::int AS n FROM team_managers WHERE user_id=$1 AND ends_at IS NULL', [identity.userId])).rows[0].n;
-    if (mine >= 20) throw conflict('TEAM_LIMIT', 'Too many managed teams');
+    if (mine >= 20) throw conflict('MANAGED_TEAM_LIMIT', 'Too many managed teams');
     return this.store.transaction(async c => {
       const team = (await c.query('INSERT INTO teams(name,search_name,locality,kit_description,staff) VALUES($1,$2,$3,$4,$5) RETURNING *', [name, fold(name), optionalText(b.locality, 'locality', 100), optionalText(b.kitDescription, 'kitDescription', 300), JSON.stringify(staff(b.staff) ?? [])])).rows[0];
       await c.query('INSERT INTO team_private_contacts(team_id,email,phone) VALUES($1,$2,$3)', [team.id, contact(b.contactEmail, 'contactEmail'), contact(b.contactPhone, 'contactPhone')]);
@@ -125,7 +125,7 @@ export class TeamsService {
     try {
       return await this.store.transaction(async c => {
         await this.teamRow(c, teamId, true);
-        if ((await c.query('SELECT count(*)::int AS n FROM team_memberships WHERE team_id=$1 AND ends_at IS NULL', [teamId])).rows[0].n >= 60) throw conflict('TEAM_LIMIT', 'Too many players in team');
+        if ((await c.query('SELECT count(*)::int AS n FROM team_memberships WHERE team_id=$1 AND ends_at IS NULL', [teamId])).rows[0].n >= 60) throw conflict('TEAM_PLAYER_LIMIT', 'Too many players in team');
         // Names are never identity: two people may share a name, so a new row is always created.
         const player = (await c.query('INSERT INTO players(display_name,search_name,position) VALUES($1,$2,$3) RETURNING *', [name, fold(name), (b.position as string) ?? null])).rows[0];
         await c.query('INSERT INTO player_private_profiles(player_id,birth_date,email,phone) VALUES($1,$2,$3,$4)', [player.id, birth, contact(b.email, 'email'), contact(b.phone, 'phone')]);

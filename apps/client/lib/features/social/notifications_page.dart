@@ -29,7 +29,8 @@ String notificationTitle(Map n) {
     case 'BOOKING_NO_SHOW': return 'Lượt ${p['code'] ?? ''} được ghi là không đến: ${p['venueName'] ?? ''}';
     case 'BOOKING_EXPIRED': return 'Lượt đặt ${p['code'] ?? ''} đã hết hạn: ${p['venueName'] ?? ''} (${p['reason'] == 'Hold expired before the request was sent' ? 'chưa gửi yêu cầu kịp' : 'chủ sân chưa xác nhận kịp'})';
     case 'REFEREE_DECLINED': return 'Trọng tài từ chối trận ${p['home'] ?? ''} – ${p['away'] ?? ''}: ${p['referee'] ?? ''} (${p['reason'] ?? ''})';
-    case 'REGISTRATION_DECIDED': return '${_registrationStatus[p['status']] ?? 'Hồ sơ đăng ký đổi trạng thái'}: ${p['team'] ?? ''} – ${p['season'] ?? ''}';
+    case 'REGISTRATION_DECIDED': return '${_registrationStatus[p['status']] ?? 'Hồ sơ đăng ký đổi trạng thái'}: ${p['team'] ?? ''} – ${p['season'] ?? ''}${_why(p)}${p['status'] == 'NEEDS_UPDATE' ? '. Mở hồ sơ để bổ sung.' : ''}';
+    case 'MATCH_POSTPONED': return 'Trận bị hoãn: ${p['home'] ?? ''} – ${p['away'] ?? ''}${_why(p)}';
   }
   return '${_kinds[n['eventType']] ?? n['eventType']}: ${p['home'] ?? ''} – ${p['away'] ?? ''}';
 }
@@ -85,7 +86,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> with ApiP
       ]),
       body: PageBody(maxWidth: 800, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(notice!))),
+        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(notice!))),
         if (_rows.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Wrap(spacing: Space.sm, runSpacing: Space.xs, children: [
           ChoiceChip(label: const Text('Tất cả'), selected: !_unreadOnly, onSelected: (_) => setState(() => _unreadOnly = false)),
           ChoiceChip(label: Text(unread > 0 ? 'Chưa đọc ($unread)' : 'Chưa đọc'), selected: _unreadOnly, onSelected: (_) => setState(() => _unreadOnly = true)),

@@ -34,7 +34,22 @@ class _ReasonDialogState extends State<_ReasonDialog> {
         if (widget.detail != null) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Text(widget.detail!)),
         TextField(controller: _c, autofocus: true, maxLength: widget.maxLength, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: 'Lý do', hintText: widget.hint)),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Đóng')),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Hủy')),
         FilledButton(onPressed: ok ? () => Navigator.pop(context, _c.text.trim()) : null, child: Text(widget.action))]);
   }
+}
+
+/// Yes/no confirmation for actions that change official data or cannot be undone. Returns true only on confirm.
+Future<bool> confirmAction(BuildContext context, String title, {String? detail, String action = 'Xác nhận', bool danger = false}) async =>
+  await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(title: Text(title),
+    content: detail == null ? null : SingleChildScrollView(child: Text(detail)),
+    actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
+      FilledButton(style: danger ? FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error, foregroundColor: Theme.of(ctx).colorScheme.onError) : null,
+        onPressed: () => Navigator.pop(ctx, true), child: Text(action))])) ?? false;
+
+/// Floating feedback after a quick action, visible even when the page is scrolled away from its top banner.
+void showDone(BuildContext context, String message, {bool error = false}) {
+  final m = ScaffoldMessenger.maybeOf(context); if (m == null) return;
+  m..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(message), behavior: SnackBarBehavior.floating,
+    backgroundColor: error ? Theme.of(context).colorScheme.error : null));
 }

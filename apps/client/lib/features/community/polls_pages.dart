@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/ui/states.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../teams/teams_pages.dart' show ApiPage;
@@ -23,12 +24,12 @@ class _PollsPageState extends ConsumerState<PollsPage> with ApiPage {
     appBar: PageBar(maxWidth: 752, title: const Text('Bình chọn giải thưởng'), leading: BackButton(onPressed: () => context.go('/dashboard')), actions: [IconButton(tooltip: 'Tải lại', onPressed: busy ? null : () => run(_load), icon: const Icon(Icons.refresh))]),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 800), child: ListView(padding: const EdgeInsets.all(24), children: [
       if (busy) const LinearProgressIndicator(),
-      if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
+      if (notice != null) Semantics(liveRegion: true, child: NoticeBanner(notice!)),
       Text(advisoryNotice, style: Theme.of(context).textTheme.bodySmall),
       if (!busy && _polls.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('Chưa có cuộc bình chọn nào.')),
       for (final p in _polls) Card(child: ListTile(
         title: Text(p['title'] as String),
-        subtitle: Text('${p['category']} • ${(p['season'] as Map)['name']}\n${pollStatusLabels[p['status']] ?? p['status']} • Hạn ${deadlineLabel(p['closesAt'] as String)}${p['voted'] == true ? ' • Bạn đã bỏ phiếu' : ''}'),
+        subtitle: Text('${p['category']} • ${(p['season'] as Map)['name']}\n${pollStatusLabels[p['status']] ?? p['status']} • Hạn ${deadlineLabel(p['closesAt'] as String)}${p['voted'] == true ? ' • Bạn đã bình chọn' : ''}'),
         isThreeLine: true, trailing: const Icon(Icons.chevron_right), onTap: () => context.go('/polls/${p['id']}'),
       )),
     ]))),
@@ -57,7 +58,7 @@ class _PollPageState extends ConsumerState<PollPage> with ApiPage {
   Future<void> _vote() async {
     final label = (_p!['candidates'] as List).cast<Map>().firstWhere((c) => c['id'] == _choice)['label'];
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Xác nhận bỏ phiếu'),
+      title: const Text('Xác nhận bình chọn'),
       content: Text('Bạn chọn "$label". Mỗi tài khoản chỉ có một phiếu và không thể đổi sau khi gửi.'),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Xem lại')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Gửi phiếu'))],
     ));
@@ -69,7 +70,7 @@ class _PollPageState extends ConsumerState<PollPage> with ApiPage {
     final c = TextEditingController();
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text(action == 'close' ? 'Đóng bình chọn' : 'Hủy bình chọn'),
-      content: TextField(controller: c, decoration: const InputDecoration(labelText: 'Lý do (tuỳ chọn)')),
+      content: TextField(controller: c, decoration: const InputDecoration(labelText: 'Lý do (tùy chọn)')),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Quay lại')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Xác nhận'))],
     ));
     final reason = c.text.trim(); disposeAfterRoute([c]);
@@ -84,7 +85,7 @@ class _PollPageState extends ConsumerState<PollPage> with ApiPage {
       appBar: PageBar(maxWidth: 752, title: const Text('Bình chọn'), leading: BackButton(onPressed: () => context.go('/polls'))),
       body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 800), child: ListView(padding: const EdgeInsets.all(24), children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
+        if (notice != null) Semantics(liveRegion: true, child: NoticeBanner(notice!)),
         if (p != null) ..._body(context, p),
       ]))),
     );
@@ -103,8 +104,8 @@ class _PollPageState extends ConsumerState<PollPage> with ApiPage {
         Text('Chọn một ${p['candidateType'] == 'TEAM' ? 'đội' : 'cầu thủ'}', style: Theme.of(context).textTheme.titleMedium),
         RadioGroup<String>(groupValue: _choice, onChanged: (v) => setState(() { _choice = v; }), child: Column(children: [for (final c in candidates) RadioListTile<String>(value: c['id'] as String, title: Text(c['label'] as String))])),
         FilledButton(onPressed: busy || _choice == null ? null : _vote, child: const Text('Gửi phiếu')),
-      ] else if (mine != null) Text('Bạn đã bỏ phiếu cho: ${candidates.firstWhere((c) => c['id'] == mine['candidateId'], orElse: () => {'label': '—'})['label']}')
-      else if (p['status'] == 'OPEN') const Text('Bạn chưa thể bỏ phiếu trong cuộc này.'),
+      ] else if (mine != null) Text('Bạn đã bình chọn cho: ${candidates.firstWhere((c) => c['id'] == mine['candidateId'], orElse: () => {'label': '—'})['label']}')
+      else if (p['status'] == 'OPEN') const Text('Bạn chưa thể bình chọn trong cuộc này.'),
       const Divider(height: 32),
       Text('Kết quả', style: Theme.of(context).textTheme.titleMedium),
       if (results['visible'] == true) ...[
@@ -155,11 +156,11 @@ class _PollCreatePageState extends ConsumerState<PollCreatePage> with ApiPage {
     appBar: PageBar(maxWidth: 752, title: const Text('Tạo bình chọn giải thưởng'), leading: BackButton(onPressed: () => context.go('/manage/${widget.seasonId}'))),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 800), child: ListView(padding: const EdgeInsets.all(24), children: [
       if (busy) const LinearProgressIndicator(),
-      if (notice != null) Semantics(liveRegion: true, child: Text(notice!)),
+      if (notice != null) Semantics(liveRegion: true, child: NoticeBanner(notice!)),
       Text(advisoryNotice, style: Theme.of(context).textTheme.bodySmall),
       TextField(controller: _title, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Tiêu đề')),
       TextField(controller: _category, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Hạng mục (vd. Cầu thủ xuất sắc)')),
-      TextField(controller: _description, maxLength: 500, decoration: const InputDecoration(labelText: 'Mô tả (tuỳ chọn)')),
+      TextField(controller: _description, maxLength: 500, decoration: const InputDecoration(labelText: 'Mô tả (tùy chọn)')),
       DropdownButtonFormField<String>(initialValue: _type, decoration: const InputDecoration(labelText: 'Đối tượng bình chọn'), items: const [DropdownMenuItem(value: 'PLAYER', child: Text('Cầu thủ đã ra sân')), DropdownMenuItem(value: 'TEAM', child: Text('Đội của mùa giải'))],
         onChanged: busy ? null : (v) { setState(() { _type = v!; }); run(_loadCandidates); }),
       DropdownButtonFormField<int>(initialValue: _days, decoration: const InputDecoration(labelText: 'Thời hạn bình chọn'), items: const [DropdownMenuItem(value: 1, child: Text('1 ngày')), DropdownMenuItem(value: 3, child: Text('3 ngày')), DropdownMenuItem(value: 7, child: Text('7 ngày')), DropdownMenuItem(value: 14, child: Text('14 ngày'))], onChanged: (v) => setState(() { _days = v!; })),

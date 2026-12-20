@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../shared/back_override.dart';
 import '../../shared/ui/ui.dart';
 import 'package:flutter/material.dart';
@@ -73,9 +74,12 @@ class _NotificationSettingsPageState extends ConsumerState<NotificationSettingsP
   });
   /// The OS permission alone is not enough: the server also needs this device's token. Say so when that part fails (no network, no Google Play services).
   Future<void> _register() async {
-    var ok = false;
-    try { ok = await ref.read(pushSessionProvider).register(); } catch (_) {}
-    notice = ok ? 'Đã đăng ký thiết bị nhận push.' : 'Đã có quyền nhưng chưa đăng ký được thiết bị. Kiểm tra mạng rồi mở lại ứng dụng.';
+    var ok = false; String? code;
+    try { ok = await ref.read(pushSessionProvider).register(); } on DioException catch (e) { code = (e.response?.data as Map?)?['code'] as String?; } catch (_) {}
+    // P22.46: a device limit is not a network problem; say how to free a slot.
+    notice = ok ? 'Đã đăng ký thiết bị nhận thông báo đẩy.'
+      : code == 'DEVICE_LIMIT' ? 'Tài khoản đã đạt giới hạn số thiết bị nhận thông báo. Vào Trang cá nhân → Thiết bị đang đăng nhập, thu hồi thiết bị cũ rồi thử lại.'
+      : 'Đã có quyền nhưng chưa đăng ký được thiết bị. Kiểm tra mạng rồi mở lại ứng dụng.';
   }
   Future<void> _enable() => run(() async {
     _status = await ref.read(pushPlatformProvider).enable();

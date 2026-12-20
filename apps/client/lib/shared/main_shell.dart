@@ -342,7 +342,6 @@ class _TopHeader extends StatelessWidget {
         child: Row(children: [
           const Icon(Icons.sports_soccer, size: 15, color: Color(0xffffb4b8)), const SizedBox(width: Space.sm),
           Expanded(child: Text('Nền tảng quản lý giải bóng đá phong trào', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.labelMedium?.copyWith(color: Colors.white70, fontWeight: FontWeight.w500))),
-          Text('Web · Android', style: t.labelMedium?.copyWith(color: Colors.white54, fontWeight: FontWeight.w500)),
         ])),
       DecoratedBox(
         // Opaque: otherwise the shadow shows through the bar as a grey smear.

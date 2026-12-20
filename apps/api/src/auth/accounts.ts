@@ -3,7 +3,7 @@ import { PoolClient } from 'pg';
 import { AuthStore } from './store';
 import { AuthMail } from './mail';
 import { digest, hashPassword, token } from './crypto';
-import { AuthError, email, object, string } from './input';
+import { AuthError, email, object, passwordInput, string } from './input';
 
 @Injectable()
 export class Accounts {
@@ -11,7 +11,7 @@ export class Accounts {
   async register(input: unknown): Promise<void> {
     const body = object(input, ['email', 'password', 'displayName']);
     const address = email(body.email); const name = string(body.displayName, 'displayName', 2, 100);
-    const plain = string(body.password, 'password', 12, 128);
+    const plain = passwordInput(body.password);
     await this.store.limit(`mail:${address}`, 5);
     const hash = await hashPassword(plain);
     await this.store.transaction(async c => {
@@ -51,7 +51,7 @@ export class Accounts {
   async consume(input: unknown, purpose: 'VERIFY' | 'RESET'): Promise<void> {
     const body = object(input, purpose === 'RESET' ? ['token', 'password'] : ['token']);
     const hash = digest(string(body.token, 'token', 43, 43));
-    const password = purpose === 'RESET' ? await hashPassword(string(body.password, 'password', 12, 128)) : undefined;
+    const password = purpose === 'RESET' ? await hashPassword(passwordInput(body.password)) : undefined;
     const ok = await this.store.transaction(async c => {
       const { rows } = await c.query('SELECT u.id,u.status FROM users u JOIN auth_action_tokens t ON t.user_id=u.id WHERE t.token_hash=$1 AND t.purpose=$2 FOR UPDATE OF u', [hash, purpose]);
       if (!rows.length || rows[0].status !== (purpose === 'RESET' ? 'ACTIVE' : 'PENDING')) return false;

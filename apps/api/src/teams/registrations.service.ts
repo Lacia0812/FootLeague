@@ -29,12 +29,23 @@ export class RegistrationsService {
     return r;
   }
   private async asManager(identity: Identity, reg: Row, c?: PoolClient) { await this.permissions.authorize(identity, 'TEAM', reg.team_id, 'TEAM_MANAGER', c); await this.permissions.assertSeasonOpen(reg.season_id, false, c); }
-  private async asOrganizer(identity: Identity, reg: Row, c?: PoolClient) { await this.permissions.authorize(identity, 'SEASON', reg.season_id, 'ORGANIZER', c); }
-  private async role(identity: Identity, reg: Row, view = false): Promise<'manager' | 'organizer'> {
-    try { await this.asManager(identity, reg); return 'manager'; } catch {
-      if (view) await this.permissions.authorizeView(identity, 'SEASON', reg.season_id, 'ORGANIZER'); else await this.asOrganizer(identity, reg);
-      return 'organizer';
+  private async hasAccess(check: Promise<void>): Promise<boolean> {
+    try { await check; return true; } catch (error) {
+      if (error instanceof AuthError && error.code === 'FORBIDDEN') return false;
+      throw error;
     }
+  }
+  private async managesTeam(identity: Identity, reg: Row, c?: PoolClient) {
+    return !!(await (c ?? this.store.pool).query(`SELECT 1 FROM team_managers
+      WHERE user_id=$1 AND team_id=$2 AND ends_at IS NULL
+      UNION ALL SELECT 1 FROM role_bindings WHERE user_id=$1 AND team_id=$2
+      AND role='TEAM_MANAGER' AND scope_type='TEAM' AND revoked_at IS NULL LIMIT 1`, [identity.userId, reg.team_id])).rowCount;
+  }
+  private async asReviewer(identity: Identity, reg: Row, c?: PoolClient) {
+    if (await this.managesTeam(identity, reg, c)) {
+      throw new AuthError('SELF_REVIEW_FORBIDDEN', 'You cannot review your own team registration', 403);
+    }
+    await this.permissions.authorize(identity, 'SEASON', reg.season_id, 'ORGANIZER', c);
   }
 
   async create(identity: Identity, seasonId: string, input: unknown, requestId: string) {
@@ -149,6 +160,27 @@ export class RegistrationsService {
     return result.rowCount ?? 0;
   }
 
+  async reopen(identity: Identity, id: string, input: unknown, requestId: string) {
+    uuid(id);
+    const { expectedVersion } = object(input, ['expectedVersion']);
+    if (!Number.isSafeInteger(expectedVersion)) throw invalid('expectedVersion', 'Required');
+    const initial = await this.load(this.store.pool, id);
+    await this.asManager(identity, initial);
+    return this.store.transaction(async c => {
+      await this.seasonLock(c, initial.season_id);
+      await c.query('SELECT id FROM seasons WHERE id=$1 FOR SHARE', [initial.season_id]);
+      const reg = await this.load(c, id, true);
+      await this.asManager(identity, reg, c);
+      if (reg.version !== expectedVersion) throw conflict('VERSION_CONFLICT', 'Registration changed; reload before saving');
+      if (reg.status !== 'WITHDRAWN') throw conflict('INVALID_STATE', 'Only withdrawn registrations can be reopened');
+      if (reg.season_status !== 'REGISTRATION_OPEN') throw conflict('REGISTRATION_CLOSED', 'Registration is not open');
+      if (!(new Date(reg.registration_deadline).getTime() > Date.now())) throw conflict('DEADLINE_PASSED', 'Registration deadline has passed');
+      const row = (await c.query("UPDATE registrations SET status='DRAFT',reason=NULL,submitted_at=NULL,decided_by=NULL,exception_reason=NULL,exception_by=NULL WHERE id=$1 RETURNING id,status,version", [id])).rows[0];
+      await this.permissions.audit(c, identity.userId, 'REGISTRATION_REOPENED', 'registration', id, { status: reg.status }, { status: row.status }, 'Team reopened withdrawn registration', requestId);
+      return row;
+    });
+  }
+
   async withdraw(identity: Identity, id: string, input: unknown, requestId: string) {
     uuid(id); const b = object(input, ['expectedVersion', 'reason']); const reason = string(b.reason, 'reason', 5, 500).trim();
     const reg0 = await this.load(this.store.pool, id); await this.asManager(identity, reg0);
@@ -165,10 +197,11 @@ export class RegistrationsService {
 
   async exception(identity: Identity, id: string, input: unknown, requestId: string) {
     uuid(id); const b = object(input, ['reason']); const reason = string(b.reason, 'reason', 5, 500).trim();
-    const reg0 = await this.load(this.store.pool, id); await this.asOrganizer(identity, reg0);
+    const reg0 = await this.load(this.store.pool, id); await this.asReviewer(identity, reg0);
     return this.store.transaction(async c => {
       await this.seasonLock(c, reg0.season_id);
       const reg = await this.load(c, id, true);
+      await this.asReviewer(identity, reg, c);
       if (reg.season_status !== 'REGISTRATION_OPEN' || reg.locked_at) throw conflict('REGISTRATION_LOCKED', 'Exceptions are only possible before registration locks');
       if (['APPROVED', 'REJECTED', 'WITHDRAWN'].includes(reg.status)) throw conflict('INVALID_STATE', 'This registration is already decided');
       const row = (await c.query('UPDATE registrations SET exception_reason=$2,exception_by=$3 WHERE id=$1 RETURNING id,status,version', [id, reason, identity.userId])).rows[0];
@@ -183,13 +216,13 @@ export class RegistrationsService {
     if (!DECISIONS[decision]) throw invalid('decision', 'APPROVE, REJECT or NEEDS_UPDATE');
     const reason = b.reason === undefined ? '' : string(b.reason, 'reason', 0, 500).trim();
     if (decision !== 'APPROVE' && reason.length < 5) throw invalid('reason', 'A reason of at least 5 characters is required');
-    const reg0 = await this.load(this.store.pool, id); await this.asOrganizer(identity, reg0);
+    const reg0 = await this.load(this.store.pool, id); await this.asReviewer(identity, reg0);
     if (!Number.isSafeInteger(b.expectedVersion)) throw invalid('expectedVersion', 'Required');
     try {
       return await this.store.transaction(async c => {
         await this.seasonLock(c, reg0.season_id);
-        await this.asOrganizer(identity, reg0, c);
         const reg = await this.load(c, id, true);
+        await this.asReviewer(identity, reg, c);
         if (reg.version !== b.expectedVersion) throw conflict('VERSION_CONFLICT', 'Registration changed; reload before deciding');
         if (reg.status !== 'SUBMITTED') throw conflict('INVALID_STATE', 'Only a submitted registration can be decided');
         if (reg.season_status !== 'REGISTRATION_OPEN') throw conflict('REGISTRATION_CLOSED', 'Decisions are only possible while registration is open');
@@ -235,19 +268,34 @@ export class RegistrationsService {
   }
 
   async get(identity: Identity, id: string) {
-    uuid(id); const reg = await this.load(this.store.pool, id); const role = await this.role(identity, reg, true);
+    uuid(id); const reg = await this.load(this.store.pool, id);
+    const manager = await this.hasAccess(this.permissions.authorize(identity, 'TEAM', reg.team_id, 'TEAM_MANAGER'));
+    const organizer = await this.hasAccess(this.permissions.authorize(identity, 'SEASON', reg.season_id, 'ORGANIZER', undefined, true));
+    if (!manager && !organizer) await this.permissions.authorizeView(identity, 'SEASON', reg.season_id, 'ORGANIZER');
+    if (manager && !organizer) await this.permissions.assertSeasonOpen(reg.season_id);
+    const selfReviewBlocked = organizer && (manager || await this.managesTeam(identity, reg));
+    const canReview = organizer && !selfReviewBlocked;
+    // Read-only season viewers (e.g. admins via authorizeView) keep the organizer's view of the roster but get no actions.
+    const role = canReview || (!manager && !organizer) ? 'organizer' : 'manager';
+    const canEdit = manager && ['DRAFT', 'NEEDS_UPDATE'].includes(reg.status);
+    const actions = {
+      canEdit, canSubmit: canEdit,
+      canWithdraw: manager && ['DRAFT', 'SUBMITTED', 'NEEDS_UPDATE'].includes(reg.status),
+      canReopen: manager && reg.status === 'WITHDRAWN' && reg.season_status === 'REGISTRATION_OPEN' && new Date(reg.registration_deadline) >= new Date(),
+      canReview, canGrantException: canReview, selfReviewBlocked,
+    };
     const items = reg.status === 'DRAFT' || reg.status === 'NEEDS_UPDATE' ? reg.draft_roster : (await this.store.pool.query('SELECT player_id AS "playerId",shirt_no AS "shirtNo",snapshot FROM registration_items WHERE registration_id=$1 AND submission_version=$2 ORDER BY shirt_no', [id, reg.submission_version])).rows;
     const reviews = (await this.store.pool.query(`SELECT id,status,evidence FROM identity_reviews WHERE season_id=$1 AND (player_a IN (SELECT player_id FROM registration_items WHERE registration_id=$2 AND submission_version=$3) OR player_b IN (SELECT player_id FROM registration_items WHERE registration_id=$2 AND submission_version=$3))`, [reg.season_id, id, reg.submission_version])).rows;
     return {
       id, seasonId: reg.season_id, seasonName: reg.season_name, teamId: reg.team_id, teamName: reg.team_name, status: reg.status, reason: reg.reason, version: reg.version, submissionVersion: reg.submission_version,
       submittedAt: reg.submitted_at, lockedAt: reg.locked_at, exceptionGranted: !!reg.exception_reason, deadline: reg.registration_deadline, seasonStatus: reg.season_status,
       roster: role === 'organizer' || reg.status === 'DRAFT' || reg.status === 'NEEDS_UPDATE' ? items : items.map((i: Row) => ({ ...i, snapshot: { ...i.snapshot, birthDate: undefined } })),
-      identityReviews: role === 'organizer' ? reviews : reviews.filter(r => r.status === 'PENDING').length, viewer: role,
+      identityReviews: role === 'organizer' ? reviews : reviews.filter(r => r.status === 'PENDING').length, viewer: role, actions,
     };
   }
 
   async mine(identity: Identity) {
-    return (await this.store.pool.query(`SELECT r.id,r.status,r.version,r.season_id AS "seasonId",s.name AS "seasonName",s.slug AS "seasonSlug",t.id AS "teamId",t.name AS "teamName"
+    return (await this.store.pool.query(`SELECT r.id,r.status,r.version,r.season_id AS "seasonId",s.name AS "seasonName",s.slug AS "seasonSlug",s.status AS "seasonStatus",t.id AS "teamId",t.name AS "teamName"
       FROM registrations r JOIN seasons s ON s.id=r.season_id JOIN teams t ON t.id=r.team_id
       JOIN team_managers m ON m.team_id=t.id AND m.user_id=$1 AND m.ends_at IS NULL
       JOIN role_bindings b ON b.user_id=$1 AND b.role='TEAM_MANAGER' AND b.scope_type='TEAM' AND b.team_id=t.id AND b.revoked_at IS NULL

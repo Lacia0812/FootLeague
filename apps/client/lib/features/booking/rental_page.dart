@@ -333,7 +333,7 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
         for (final r in active) ListTile(dense: true, contentPadding: EdgeInsets.zero,
           title: Text('${r['name']} · ${formatVnd(r['pricePerHour'] as num)}/giờ'),
           subtitle: Text('${(r['daysOfWeek'] as List).map((d) => _days[(d as int) - 1]).join(', ')} · ${minuteLabel(r['startMinute'] as int)}–${minuteLabel(r['endMinute'] as int)}${(r['minDurationMinutes'] as int) > 0 ? ' · từ ${r['minDurationMinutes']} phút' : ''} · ưu tiên ${r['priority']}'),
-          trailing: TextButton(onPressed: busy ? null : () => _act(() => auth.dio.delete('venue-ops/venues/${v['id']}/price-rules/${r['id']}'), 'Đã ngưng giá ${r['name']}.'), child: const Text('Ngưng'))),
+          trailing: TextButton(onPressed: busy ? null : () async { if (await confirmAction(context, 'Ngưng bảng giá ${r['name']}?', detail: 'Khách sẽ không đặt mới được các khung giờ dùng bảng giá này. Lượt đã đặt vẫn giữ nguyên.', action: 'Ngưng', danger: true) && mounted) await _act(() => auth.dio.delete('venue-ops/venues/${v['id']}/price-rules/${r['id']}'), 'Đã ngưng giá ${r['name']}.'); }, child: const Text('Ngưng'))),
         const Text('Giá không sửa ngược: lượt đã đặt giữ giá đã chốt. Muốn đổi giá thì thêm giá mới rồi ngưng giá cũ.'),
       ], action: TextButton.icon(onPressed: busy ? null : _addRule, icon: const Icon(Icons.add), label: const Text('Thêm giá'))),
       box('Xem trước giá (máy chủ tính)', [
@@ -356,7 +356,7 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
         const Text('Nhân viên chỉ vận hành lượt đặt (xác nhận, thu tiền), không sửa giá/cài đặt/nhân viên, không có quyền giải đấu.'),
         if (_staff.isEmpty) const Text('Chưa có nhân viên.'),
         for (final s in _staff) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('${s['name']}'), subtitle: Text('${s['email']} · ${s['role'] == 'VENUE_STAFF' ? 'Nhân viên' : 'Chủ sân (cũ)'}'),
-          trailing: s['role'] == 'VENUE_STAFF' ? TextButton(onPressed: busy ? null : () => _act(() => auth.dio.delete('venue-ops/venues/${v['id']}/staff/${s['id']}'), 'Đã gỡ ${s['name']}.'), child: const Text('Gỡ')) : null),
+          trailing: s['role'] == 'VENUE_STAFF' ? TextButton(onPressed: busy ? null : () async { if (await confirmAction(context, 'Gỡ nhân viên ${s['name']}?', detail: 'Người này sẽ không còn quyền quản lý lượt đặt của sân.', action: 'Gỡ', danger: true) && mounted) await _act(() => auth.dio.delete('venue-ops/venues/${v['id']}/staff/${s['id']}'), 'Đã gỡ ${s['name']}.'); }, child: const Text('Gỡ')) : null),
       ], action: TextButton.icon(onPressed: busy ? null : () async {
         final f = await _form('Thêm nhân viên', [('email', 'Email tài khoản đã đăng ký', '')], action: 'Thêm'); if (f == null) return;
         await _act(() => auth.dio.post('venue-ops/venues/${v['id']}/staff', data: {'email': f['email']}), 'Đã thêm ${f['email']}.');
@@ -385,7 +385,11 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
     InputDecoration hourField(String label, int i) => InputDecoration(label: Text(label, semanticsLabel: '$label ${weekdayNames[i]}'), contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14));
     final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(title: const Text('Giờ mở cửa theo ngày'), insetPadding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.lg),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        for (var i = 0; i < 7; i++) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Row(children: [
+        // P22.46: under 420 px the day switch sits above its two hour fields instead of squeezing them to ~68 px.
+        for (var i = 0; i < 7; i++) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: MediaQuery.sizeOf(ctx).width < 420 ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(weekdayNames[i]), subtitle: open[i] ? null : const Text('Nghỉ'), value: open[i], onChanged: (x) => set(() => open[i] = x)),
+          if (open[i]) Row(children: [Expanded(child: TextField(controller: from[i], decoration: hourField('Mở', i))), const SizedBox(width: Space.sm), Expanded(child: TextField(controller: to[i], decoration: hourField('Đóng', i)))]),
+        ]) : Row(children: [
           SizedBox(width: 120, child: SwitchListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(weekdayNames[i]), value: open[i], onChanged: (x) => set(() => open[i] = x))),
           const SizedBox(width: Space.sm),
           if (open[i]) ...[
@@ -432,7 +436,7 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
       Text(hasRule ? '2. Bảng giá: đã có ${_rules.where((r) => r['active'] == true).length} giá.' : '2. Bảng giá: chưa có — bước sau nhập giá mặc định (bắt buộc).'),
       Text(v['cancellationPolicy'] == null ? '3. Chính sách hủy: dùng mặc định (trước 24h miễn phí, 6–24h 50%, dưới 6h 100%; đổi giờ trước 12h, 1 lần).' : '3. Chính sách hủy: giữ phiên bản hiện tại.'),
       const SizedBox(height: Space.sm), const Text('Thanh toán tại sân; không có thanh toán trực tuyến.'),
-    ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Thôi')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tiếp tục'))]));
+    ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tiếp tục'))]));
     if (ok != true) return;
     Map<String, dynamic>? rule;
     if (!hasRule) { rule = await _ruleData(from: minuteLabel(v['openMinute'] as int), to: minuteLabel(v['closeMinute'] as int), askName: false); if (rule == null) return; }

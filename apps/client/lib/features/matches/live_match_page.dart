@@ -39,14 +39,114 @@ class LiveMatchPage extends ConsumerStatefulWidget {
 
 class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
   Map<String, dynamic>? _d;
-  String _type = 'GOAL'; String? _player, _related; int _seq = 0; /* đổi _seq → reset ô chọn sau khi ghi */ final _minute = TextEditingController(text: '1');
+  String? _kicker;
+  int _entry = 0;
+  String _lastMinute = '1';
+
   @override
   void initState() { super.initState(); Future.microtask(() => run(_load)); }
-  @override
-  void dispose() { _minute.dispose(); super.dispose(); }
   String get _base => 'matches/${widget.matchId}';
-  Future<void> _load() async { _d = Map<String, dynamic>.from((await auth.dio.get('$_base/live')).data as Map); }
-  Future<void> _post(String path, Map<String, dynamic> data, String done) => run(() async { await auth.dio.post('$_base/$path', data: data); await _load(); notice = done; });
+
+  Future<void> _load() async {
+    final d = Map<String, dynamic>.from((await auth.dio.get('$_base/live')).data as Map);
+    if (d['status'] == 'FINISHED' || (d['phase'] == 'SHOOTOUT' && d['score']['shootout'] == null)) {
+      d.addAll(Map<String, dynamic>.from((await auth.dio.get('$_base/report-context')).data as Map));
+    }
+    _d = d;
+    _kicker = null;
+  }
+
+  Future<void> _post(String path, Map<String, dynamic> data, String done) => run(() async {
+    await auth.dio.post('$_base/$path', data: data);
+    if (path == 'events') { _entry++; _lastMinute = _time(data); }
+    await _load();
+    if (mounted) showDone(context, done);
+  });
+
+  Future<void> _command(Map d, String cmd) async {
+    String? first;
+    if (cmd == 'START_SHOOTOUT') {
+      first = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
+        title: const Text('Chọn đội sút trước'),
+        children: [
+          for (final side in ['home', 'away']) SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, d['${side}TeamId']),
+            child: Text("${side == 'home' ? 'Đội nhà' : 'Đội khách'} · ${d['${side}Name']}"),
+          ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+        ],
+      ));
+      if (!mounted || first == null) return;
+    }
+    await _post('commands', {'command': cmd, 'expectedLiveVersion': d['liveVersion'],
+      'clientCommandId': newClientId(), if (first != null) 'firstTeamId': first}, 'Đã thực hiện: ${_commandText[cmd]}');
+  }
+
+  Widget _shootout(Map d, List<Map> squad) {
+    final score = d['score']['shootout'] as Map?;
+    if (score?['decided'] == true) return const NoticeBanner('Đã xác định đội thắng. Hãy kết thúc luân lưu.');
+    final next = score?['nextTeamId'] ?? d['firstTeamId'];
+    if (next == null) return const NoticeBanner('Chưa xác định được đội sút trước.', error: true);
+    final home = next == d['homeTeamId'];
+    final side = home ? 'HOME' : 'AWAY';
+    final eligible = squad.where((p) => p['side'] == side && p['onPitch'] == true).toList();
+    final kicks = ((d['kicks'] as List?) ?? []).cast<Map>().where((k) => k['side'] == side).toList();
+    final used = eligible.isEmpty ? <dynamic>{} : kicks.skip(kicks.length - kicks.length % eligible.length).map((k) => k['playerId']).toSet();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SectionHeader("Lượt sút: ${home ? d['homeName'] : d['awayName']}"),
+      DropdownButtonFormField<String>(
+        key: ValueKey(d['liveVersion']), isExpanded: true, initialValue: _kicker,
+        decoration: const InputDecoration(labelText: 'Cầu thủ sút'),
+        items: [for (final p in eligible) if (!used.contains(p['id']))
+          DropdownMenuItem(value: p['id'] as String, child: Text("${p['name']}"))],
+        onChanged: busy ? null : (v) => setState(() => _kicker = v),
+      ),
+      Wrap(spacing: Space.sm, children: [
+        for (final o in ['SCORED', 'MISSED']) FilledButton(
+          onPressed: busy || _kicker == null ? null : () => _post('shootout', {
+            'clientKickId': newClientId(), 'seasonPlayerId': _kicker, 'outcome': o,
+            'expectedLiveVersion': d['liveVersion'],
+          }, o == 'SCORED' ? 'Đã ghi lượt sút vào.' : 'Đã ghi lượt sút hỏng.'),
+          child: Text(o == 'SCORED' ? 'Vào' : 'Hỏng')),
+      ]),
+    ]);
+  }
+
+  Future<void> _change(Map d, Map event, bool correct) async {
+    Map<String, dynamic>? changes;
+    if (correct) {
+      changes = await showDialog<Map<String, dynamic>>(context: context, builder: (ctx) => AlertDialog(
+        scrollable: true, title: const Text('Sửa sự kiện'),
+        content: SizedBox(width: 420, child: _EventForm(match: d, event: event, busy: false,
+          submit: (v) => Navigator.pop(ctx, v))),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy'))],
+      ));
+      if (!mounted || changes == null) return;
+    }
+    final reason = await askReason(context, correct ? 'Lý do sửa sự kiện' : 'Hủy sự kiện?',
+      detail: "${_eventText[event['type']] ?? 'Sự kiện'} · ${event['player']} · ${_time(event)}'",
+      action: correct ? 'Lưu thay đổi' : 'Hủy sự kiện');
+    if (reason == null || !mounted) return;
+    await run(() async {
+      await auth.dio.patch("$_base/events/${event['id']}", data: {
+        'action': correct ? 'CORRECT' : 'VOID', 'reason': reason,
+        if (changes != null) 'changes': changes, 'expectedLiveVersion': d['liveVersion'],
+      });
+      await _load();
+      if (mounted) showDone(context, correct ? 'Đã sửa sự kiện.' : 'Đã hủy sự kiện.');
+    });
+  }
+
+  Widget _report(Map d) {
+    const message = Text('Trận đã kết thúc. Kiểm tra diễn biến rồi gửi biên bản để ban tổ chức duyệt kết quả.');
+    final button = FilledButton(onPressed: busy ? null : () => _post('report',
+      {'expectedLiveVersion': d['liveVersion'], 'notes': 'Biên bản trận đấu'}, 'Đã gửi biên bản chờ duyệt.'),
+      child: const Text('Gửi biên bản'));
+    return Card(child: Padding(padding: const EdgeInsets.all(Space.lg),
+      child: MediaQuery.sizeOf(context).width < 600
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.md, children: [message, button])
+        : Row(spacing: Space.md, children: [const Expanded(child: message), button])));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,17 +156,17 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
     final done = ['FINISHED', 'SUBMITTED', 'CONFIRMED'].contains(d?['status']);
     final commands = d == null ? const <String>[] : commandsFor(d['phase'] as String, d['paused'] == true);
     return Scaffold(
-      appBar: PageBar(maxWidth: 900, title: const Text('Điều hành trận đấu'), leading: BackButton(onPressed: () => goBack(context, '/dashboard'))),
+      appBar: PageBar(maxWidth: 900, actions: [IconButton(tooltip: 'Tải lại', onPressed: busy ? null : () => run(_load), icon: const Icon(Icons.refresh))], title: const Text('Điều hành trận đấu'), leading: BackButton(onPressed: () => goBack(context, '/dashboard'))),
       body: PageBody(maxWidth: 900, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Text(notice!)))),
+        if (notice != null) NoticeBanner(notice!, error: true),
         if (d != null) ...[
           const SizedBox(height: Space.sm),
           Card(child: Padding(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.md : Space.xl, vertical: Space.xl), child: Column(children: [
           Wrap(alignment: WrapAlignment.center, spacing: Space.sm, runSpacing: Space.sm, children: [
-            if (d['status'] == 'LIVE') LiveIndicator(minute: _phaseText[d['phase']]) else StatusBadge(labelOf(matchStatusLabels, d['status']), tone: StatusBadge.toneForMatch(d['status'] as String?)),
+            if (d['status'] == 'LIVE') LiveIndicator(minute: _phaseText[d['phase']]) else StatusBadge(matchStatusLabels[d['status']] ?? 'Chưa rõ trạng thái', tone: StatusBadge.toneForMatch(d['status'] as String?)),
             if (d['paused'] == true) const StatusBadge('Tạm dừng', tone: BadgeTone.warning, icon: Icons.pause),
-            StatusBadge('Phiên bản ${d['liveVersion']}', icon: Icons.sync),
+
           ]),
           const SizedBox(height: Space.lg),
           Row(children: [
@@ -75,7 +175,7 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
               Semantics(label: 'Tỷ số tạm thời: ${scoreText(((d['score'] as Map)['regular']) as Map)}', excludeSemantics: true, child: Container(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.sm : Space.lg, vertical: Space.sm), decoration: BoxDecoration(color: c.inverseSurface, borderRadius: BorderRadius.circular(14)),
                 child: Text(scoreText(((d['score'] as Map)['regular']) as Map), style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: c.onInverseSurface, fontFeatures: const [FontFeature.tabularFigures()])))),
               const SizedBox(height: Space.xs),
-              Text('${_phaseText[d['phase']] ?? d['phase']}${d['paused'] == true ? ' (tạm dừng)' : ''}', textAlign: TextAlign.center, style: t.titleSmall),
+              Text('${_phaseText[d['phase']] ?? 'Chưa xác định'}${d['paused'] == true ? ' (tạm dừng)' : ''}', textAlign: TextAlign.center, style: t.titleSmall),
               if (((d['score'] as Map)['extra'] as Map)['home'] + ((d['score'] as Map)['extra'] as Map)['away'] > 0) Text('Hiệp phụ: ${scoreText((d['score'] as Map)['extra'] as Map)}'),
               if ((d['score'] as Map)['shootout'] != null) Text('Luân lưu: ${scoreText((d['score'] as Map)['shootout'] as Map)}'),
             ]),
@@ -87,49 +187,40 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
           for (final a in (d['alerts'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
             child: Text(_alertText(d, a), style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)))),
           if (!done && commands.isNotEmpty) ...[
-            const SectionHeader('Điều khiển trận', subtitle: 'Máy chủ quyết định hiệp đấu; mỗi lệnh chỉ thực hiện một lần.'),
+            const SectionHeader('Điều khiển trận'),
             Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [for (final cmd in commands)
-              FilledButton.tonalIcon(onPressed: busy ? null : () => _post('commands', {'command': cmd, 'expectedLiveVersion': d['liveVersion'], 'clientCommandId': newClientId(), if (cmd == 'START_SHOOTOUT') 'firstTeamId': d['homeTeamId']}, 'Đã thực hiện: ${_commandText[cmd]}'),
+              FilledButton.tonalIcon(onPressed: busy ? null : () => _command(d, cmd),
                 icon: Icon(_commandIcon(cmd)), label: Text('${_commandText[cmd]}'))]),
           ],
-          if (d['status'] == 'LIVE') ...[
+          if (d['status'] == 'LIVE' && d['phase'] != 'SHOOTOUT') ...[
             const SectionHeader('Ghi sự kiện'),
-            Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.md, children: [
-            Row(children: [
-              Expanded(child: DropdownButtonFormField<String>(initialValue: _type, isExpanded: true, items: [for (final e in _eventText.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() { _type = v!; _related = null; _seq++; }), decoration: const InputDecoration(labelText: 'Loại sự kiện'))),
-              const SizedBox(width: Space.md),
-              SizedBox(width: 120, child: TextField(controller: _minute, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Phút'))),
-            ]),
-            DropdownButtonFormField<String>(key: ValueKey('player$_seq'), initialValue: _player, isExpanded: true, items: [for (final p in squad) DropdownMenuItem(value: p['id'] as String, child: Text('${p['side'] == 'HOME' ? d['homeName'] : d['awayName']} • ${p['name']}${p['onPitch'] == true ? '' : ' (không trên sân)'}'))], onChanged: (v) => setState(() { _player = v; _related = null; _seq++; }), decoration: InputDecoration(labelText: _type == 'SUBSTITUTION' ? 'Cầu thủ ra sân' : 'Cầu thủ')),
-            if (_type == 'GOAL' || _type == 'SUBSTITUTION') DropdownButtonFormField<String>(key: ValueKey('related$_seq'), initialValue: _related, isExpanded: true, items: [const DropdownMenuItem(value: '', child: Text('—')), for (final p in _relatedChoices(squad)) DropdownMenuItem(value: p['id'] as String, child: Text('${p['name']}'))], onChanged: (v) => setState(() => _related = v == '' ? null : v), decoration: InputDecoration(labelText: _type == 'GOAL' ? 'Kiến tạo (tuỳ chọn)' : 'Cầu thủ vào sân')),
-            Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: busy || _player == null ? null : () => _post('events', {'clientEventId': newClientId(), 'type': _type, 'seasonPlayerId': _player, if (_related != null && (_type == 'GOAL' || _type == 'SUBSTITUTION')) 'relatedPlayerId': _related, 'minute': int.tryParse(_minute.text.trim()) ?? 0, 'expectedLiveVersion': d['liveVersion']}, 'Đã ghi sự kiện.').then((_) { if (mounted && notice == 'Đã ghi sự kiện.') setState(() { _player = null; _related = null; _seq++; }); }), child: const Text('Ghi sự kiện'))),
-            ]))),
+            Card(child: Padding(padding: const EdgeInsets.all(Space.lg),
+              child: _EventForm(key: ValueKey((_entry, d['liveVersion'])), match: d, busy: busy, initialTime: _lastMinute,
+                submit: (v) => _post('events', {...v, 'clientEventId': newClientId(),
+                  'expectedLiveVersion': d['liveVersion']}, 'Đã ghi sự kiện.')))),
           ],
-          if (d['phase'] == 'SHOOTOUT') ...[
-            const Divider(), const Text('Luân lưu: chọn cầu thủ sút và kết quả (hai đội sút luân phiên).'),
-            Wrap(spacing: 8, children: [
-              for (final o in ['SCORED', 'MISSED']) OutlinedButton(onPressed: busy || _player == null ? null : () => _post('shootout', {'clientKickId': newClientId(), 'seasonPlayerId': _player, 'outcome': o, 'expectedLiveVersion': d['liveVersion']}, o == 'SCORED' ? 'Vào.' : 'Hỏng.'), child: Text(o == 'SCORED' ? 'Vào' : 'Hỏng')),
-            ]),
-          ],
+          if (d['status'] == 'LIVE' && d['phase'] == 'SHOOTOUT') _shootout(d, squad),
           if (events.isEmpty) ...[const SectionHeader('Diễn biến (0)'), const Card(child: EmptyState(icon: Icons.timeline, message: 'Chưa có sự kiện nào.'))]
           else GroupCard(icon: Icons.timeline, title: 'Diễn biến (${events.length})', children: [
             for (final e in events.reversed) Padding(padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm), child: Row(children: [
-              Container(width: 48, padding: const EdgeInsets.symmetric(vertical: 4), alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)), child: Text("${e['minute']}'", style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700))),
+              Container(width: 62, padding: const EdgeInsets.symmetric(vertical: 4), alignment: Alignment.center, decoration: BoxDecoration(color: c.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)), child: Text("${_time(e)}'", style: t.labelLarge?.copyWith(fontWeight: FontWeight.w700))),
               const SizedBox(width: Space.md),
               SizedBox(width: 24, child: Center(child: _eventIcon('${e['type']}'))),
               const SizedBox(width: Space.sm),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${_eventText[e['type']] ?? e['type']} – ${e['player']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text('${_eventText[e['type']] ?? 'Sự kiện'} – ${e['player']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 Text([e['side'] == 'HOME' ? '${d['homeName']}' : '${d['awayName']}', if (e['related'] != null) e['type'] == 'SUBSTITUTION' ? 'vào: ${e['related']}' : 'kiến tạo: ${e['related']}'].join(' · '), style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+                if (['LIVE', 'FINISHED'].contains(d['status'])) Wrap(children: [
+                  TextButton(onPressed: busy ? null : () => _change(d, e, true), child: const Text('Sửa')),
+                  TextButton(onPressed: busy ? null : () => _change(d, e, false), child: const Text('Hủy sự kiện')),
+                ]),
               ])),
-              if (['LIVE', 'FINISHED'].contains(d['status'])) TextButton(onPressed: busy ? null : () => _voidEvent(e['id'] as String), child: const Text('Hủy')),
             ])),
           ]),
-          if (d['status'] == 'FINISHED') Padding(padding: const EdgeInsets.only(top: Space.md), child: Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Row(children: [
-            Icon(Icons.assignment_turned_in_outlined, color: c.primary), const SizedBox(width: Space.md),
-            const Expanded(child: Text('Trận đã kết thúc. Kiểm tra diễn biến rồi gửi biên bản để BTC duyệt kết quả.')),
-            FilledButton(onPressed: busy ? null : () => run(() async { await auth.dio.post('$_base/report', data: {'expectedLiveVersion': d['liveVersion'], 'notes': 'Biên bản trận đấu'}); await _load(); notice = 'Đã gửi biên bản chờ BTC duyệt.'; }), child: const Text('Gửi biên bản')),
-          ])))),
+          if (d['status'] == 'FINISHED') ...[
+            if (d['returnReason'] != null) NoticeBanner("Ban tổ chức trả lại biên bản: ${d['returnReason']}", error: true),
+            _report(d),
+          ],
           const SizedBox(height: Space.lg),
           Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: MatchVideosManager(matchId: widget.matchId))),
           const SizedBox(height: Space.lg),
@@ -151,12 +242,7 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
     _ => const Icon(Icons.sports_soccer),
   };
 
-  /// Kiến tạo: đồng đội đang trên sân; vào sân: cầu thủ dự bị cùng đội chưa vào sân.
-  List<Map> _relatedChoices(List<Map> squad) {
-    final me = squad.where((p) => p['id'] == _player).firstOrNull;
-    return [for (final p in squad) if (p['id'] != _player && (me == null || p['side'] == me['side']) && (_type == 'SUBSTITUTION' ? p['onPitch'] != true : p['onPitch'] == true)) p];
-  }
-  Future<void> _voidEvent(String id) => run(() async { await auth.dio.patch('$_base/events/$id', data: {'action': 'VOID', 'reason': 'Trọng tài hủy sự kiện', 'expectedLiveVersion': _d!['liveVersion']}); await _load(); notice = 'Đã hủy sự kiện; tỷ số được dựng lại.'; });
+
 }
 
 /// Cảnh báo thiếu người kèm tên đội; trước giờ bóng lăn nghĩa là đội chưa nộp/thiếu đội hình.
@@ -166,4 +252,62 @@ String _alertText(Map d, Map a) {
   return d['phase'] == 'NOT_STARTED'
       ? '⚠ $name chưa có đủ cầu thủ trong đội hình (chưa nộp hoặc thiếu người).'
       : '⚠ $name còn dưới số cầu thủ tối thiểu trên sân; trọng tài xử lý theo luật.';
+}
+
+String _time(Map e) => "${e['minute']}${(e['addedMinute'] ?? 0) == 0 ? '' : "+${e['addedMinute']}"}";
+
+class _EventForm extends StatefulWidget {
+  const _EventForm({super.key, required this.match, required this.busy, required this.submit, this.event, this.initialTime = '1'});
+  final String initialTime;
+  final Map match;
+  final Map? event;
+  final bool busy;
+  final ValueChanged<Map<String, dynamic>> submit;
+  @override
+  State<_EventForm> createState() => _EventFormState();
+}
+
+class _EventFormState extends State<_EventForm> {
+  late String type = widget.event?['type'] as String? ?? 'GOAL';
+  late String? player = widget.event?['playerId'] as String?;
+  late String? related = widget.event?['relatedPlayerId'] as String?;
+  late String time = widget.event == null ? widget.initialTime : _time(widget.event!);
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.match;
+    final editing = widget.event != null;
+    final squad = (d['squad'] as List).cast<Map>().where((p) => !editing || p['side'] == widget.event!['side']);
+    final side = squad.where((p) => p['id'] == player).firstOrNull?['side'];
+    final sub = type == 'SUBSTITUTION';
+    final parts = RegExp(r'^(\d{1,3})(?:\+(\d{1,2}))?$').firstMatch(time.trim());
+    final minute = parts == null ? null : int.parse(parts[1]!);
+    final added = int.parse(parts?[2] ?? '0');
+    final valid = minute != null && minute <= 200 && added <= 60;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.md, children: [
+      DropdownButtonFormField<String>(initialValue: type, isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Loại sự kiện'),
+        items: [for (final e in _eventText.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        onChanged: (v) => setState(() { type = v!; related = null; })),
+      TextFormField(initialValue: time, onChanged: (v) => setState(() => time = v),
+        decoration: InputDecoration(labelText: 'Phút và phút bù giờ', hintText: 'Ví dụ: 45+2',
+          errorText: valid ? null : 'Nhập phút từ 0 đến 200, bù giờ tối đa 60 phút. Ví dụ: 45+2', errorMaxLines: 3)),
+      DropdownButtonFormField<String>(initialValue: player, isExpanded: true,
+        decoration: InputDecoration(labelText: sub ? 'Cầu thủ ra sân' : 'Cầu thủ'),
+        items: [for (final p in squad) DropdownMenuItem(value: p['id'] as String,
+          child: Text("${p['side'] == 'HOME' ? d['homeName'] : d['awayName']} • ${p['name']}${editing || p['onPitch'] == true ? '' : ' (không trên sân)'}", overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => setState(() { player = v; related = null; })),
+      if (sub || type == 'GOAL') DropdownButtonFormField<String>(
+        key: ValueKey('$player-$type'), initialValue: related, isExpanded: true,
+        decoration: InputDecoration(labelText: sub ? 'Cầu thủ vào sân' : 'Kiến tạo (không bắt buộc)'),
+        items: [
+          if (!sub) const DropdownMenuItem(value: '', child: Text('Không có')),
+          for (final p in squad) if (p['id'] != player && p['side'] == side && (editing || p['onPitch'] == !sub))
+            DropdownMenuItem(value: p['id'] as String, child: Text("${p['name']}")),
+        ], onChanged: player == null ? null : (v) => setState(() => related = v == '' ? null : v)),
+      FilledButton(onPressed: widget.busy || !valid || player == null || (sub && related == null)
+        ? null : () => widget.submit({'type': type, 'seasonPlayerId': player, 'relatedPlayerId': related,
+          'minute': minute, 'addedMinute': added}), child: Text(editing ? 'Tiếp tục' : 'Ghi sự kiện')),
+    ]);
+  }
 }

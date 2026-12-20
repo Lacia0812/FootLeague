@@ -56,7 +56,7 @@ void main() {
     expect(notificationTitle({'eventType': 'SCHEDULE_PUBLISHED', 'payload': {'season': 'Mùa Xuân'}}), 'Lịch thi đấu đã công bố: Mùa Xuân');
     expect(notificationTitle({'eventType': 'SCHEDULE_CHANGED', 'payload': {'season': 'Mùa Xuân', 'changedMatches': 2}}), 'Lịch thi đấu thay đổi: Mùa Xuân (2 trận)');
     expect(notificationTitle({'eventType': 'MATCH_POSTPONED', 'payload': {'home': 'A', 'away': 'B'}}), 'Trận bị hoãn: A – B');
-    expect(notificationTitle({'eventType': 'REGISTRATION_DECIDED', 'payload': {'status': 'NEEDS_UPDATE', 'team': 'Đội A', 'season': 'Mùa Xuân'}}), 'Hồ sơ đăng ký cần bổ sung: Đội A – Mùa Xuân');
+    expect(notificationTitle({'eventType': 'REGISTRATION_DECIDED', 'payload': {'status': 'NEEDS_UPDATE', 'team': 'Đội A', 'season': 'Mùa Xuân'}}), 'Hồ sơ đăng ký cần bổ sung: Đội A – Mùa Xuân. Mở hồ sơ để bổ sung.');
     expect(notificationTitle({'eventType': 'REGISTRATION_DECIDED', 'payload': {'status': 'APPROVED', 'team': 'Đội A', 'season': 'Mùa Xuân'}}), 'Hồ sơ đăng ký được duyệt: Đội A – Mùa Xuân');
     expect(notificationRoute({'targetType': 'MATCH', 'targetId': 'm1'}), '/matches/m1');
     expect(notificationRoute({'targetType': 'SEASON', 'targetId': 's1', 'payload': {'slug': 'mua xuan'}}), '/seasons/mua%20xuan');

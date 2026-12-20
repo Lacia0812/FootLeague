@@ -54,6 +54,8 @@ export class TeamsController {
   async commitImport(@Param('id') id: string, @Param('batchId') batchId: string, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { this.private_(res); res.status(200); return this.rosterImports.commit(await this.who(req), id, batchId, body, rid(res)); }
   @Post('registrations/:id/submit')
   async submit(@Param('id') id: string, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); return this.registrations.submit(await this.who(req), id, body, rid(res)); }
+  @Post('registrations/:id/reopen')
+  async reopen(@Param('id') id: string, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); return this.registrations.reopen(await this.who(req), id, body, rid(res)); }
   @Post('registrations/:id/withdraw')
   async withdraw(@Param('id') id: string, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); return this.registrations.withdraw(await this.who(req), id, body, rid(res)); }
   @Post('registrations/:id/exception')

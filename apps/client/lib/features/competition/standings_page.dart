@@ -10,15 +10,15 @@ import 'bracket_view.dart';
 import 'fixtures_tab.dart';
 import 'stats_tab.dart';
 
-String matchStatusLabel(String s) => matchStatusLabels[s] ?? s;
+String matchStatusLabel(String s) => matchStatusLabels[s] ?? 'Chưa rõ trạng thái';
 
 /// Text for an official score: regular time, then extra time and shootout when they exist.
 String officialScore(Map? o) {
-  if (o == null) return 'vs';
+  if (o == null) return '–';
   final r = o['regular'] as Map; final e = o['extra'] as Map; final s = o['shootout'] as Map?;
   var t = '${(r['home'] as int) + (e['home'] as int)} – ${(r['away'] as int) + (e['away'] as int)}';
-  if ((e['home'] as int) + (e['away'] as int) > 0) t += ' (hp)';
-  if (s != null) t += ' (pen ${s['home']}–${s['away']})';
+  if ((e['home'] as int) + (e['away'] as int) > 0) t += ' (hiệp phụ)';
+  if (s != null) t += ' (luân lưu ${s['home']}–${s['away']})';
   return t;
 }
 

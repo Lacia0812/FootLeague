@@ -5,11 +5,11 @@ import '../teams/teams_pages.dart' show ApiPage;
 import '../exports/export_actions.dart';
 import '../../shared/ui/ui.dart';
 
-const _statusText = {'LIVE': 'Đang diễn ra', 'FINISHED': 'Chờ biên bản', 'SUBMITTED': 'Chờ duyệt', 'CONFIRMED': 'Đã duyệt'};
+const _statusText = {'DRAFT': 'Chưa xếp lịch', 'SCHEDULED': 'Đã xếp lịch', 'POSTPONED': 'Tạm hoãn', 'LIVE': 'Đang diễn ra', 'FINISHED': 'Chờ biên bản', 'SUBMITTED': 'Chờ duyệt', 'CONFIRMED': 'Đã duyệt'};
 const _decisionText = {'PROPOSED': 'Đề xuất', 'APPROVED': 'Đã duyệt', 'REJECTED': 'Từ chối', 'REVOKED': 'Thu hồi', 'REVIEW_REQUIRED': 'Cần xem lại'};
 const _reasonText = {'YELLOW_ACCUMULATION': 'Tích lũy thẻ vàng', 'SECOND_YELLOW': 'Hai thẻ vàng trong một trận', 'RED_CARD': 'Thẻ đỏ trực tiếp'};
-String statusLabel(String s) => _statusText[s] ?? s;
-String decisionLabel(String s) => _decisionText[s] ?? s;
+String statusLabel(String s) => _statusText[s] ?? 'Chưa rõ trạng thái';
+String decisionLabel(String s) => _decisionText[s] ?? 'Chưa rõ trạng thái';
 
 /// W10/W14: organizer confirms or returns referee reports, reopens results and decides suspensions. Official data is produced only by the server.
 class ResultsPage extends ConsumerStatefulWidget {
@@ -24,31 +24,144 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
   // Filters of the match list; '' = every status. The first load opens on the reports waiting for approval when there are any.
   String? _status, _team; int? _round; int _shown = _page, _shownDecisions = _page;
   static const _page = 10;
-  static const _order = ['SUBMITTED', 'FINISHED', 'LIVE', 'CONFIRMED'];
+  static const _order = ['SUBMITTED', 'FINISHED', 'LIVE', 'CONFIRMED', 'SCHEDULED', 'POSTPONED', 'DRAFT'];
   Map? _single; // season-level one-person approval exception, set by the season's organizers (P21.U6)
   @override
   void initState() { super.initState(); Future.microtask(() => run(_load)); }
+  bool _organizer = false, _viewResults = false;
+  String get _season => 'seasons/${widget.seasonId}';
+
   Future<void> _load() async {
-    final results = (await auth.dio.get('seasons/${widget.seasonId}/results')).data as Map;
-    _matches = (results['matches'] as List).cast<Map>(); _single = results['singleApprover'] as Map?;
+    final discipline = (await auth.dio.get('$_season/discipline')).data as Map;
+    _organizer = discipline['organizer'] == true;
+    _viewResults = discipline['viewResults'] == true;
+    final decisions = (discipline['decisions'] as List).cast<Map>();
+    _decisions = [...decisions.where(_undecided), ...decisions.where((d) => !_undecided(d))];
+    _appeals = ((discipline['appeals'] as List?) ?? const []).cast<Map>();
+    if (!_viewResults) { _matches = []; _single = null; return; }
+    final results = (await auth.dio.get('$_season/results')).data as Map;
+    _matches = (results['matches'] as List).cast<Map>();
+    _single = results['singleApprover'] as Map?;
     _status ??= _matches.any((m) => m['status'] == 'SUBMITTED') ? 'SUBMITTED' : '';
-    final discipline = (await auth.dio.get('seasons/${widget.seasonId}/discipline')).data as Map;
-    _decisions = [...(discipline['decisions'] as List).cast<Map>().where(_undecided), ...(discipline['decisions'] as List).cast<Map>().where((d) => !_undecided(d))];
-    _appeals = ((discipline['appeals'] as List?) ?? const []).cast<Map>(); // same response; shown read-only (P20)
   }
-  static bool _undecided(Map d) => const {'PROPOSED', 'REVIEW_REQUIRED'}.contains(d['status']);
-  Future<void> _act(Future<void> Function() f, String done) => run(() async { await f(); await _load(); notice = done; });
+
+  Future<void> _post(String path, Map<String, dynamic> data, String done) => run(() async {
+    await auth.dio.post(path, data: data);
+    await _load();
+    if (mounted) showDone(context, done);
+  });
 
   Future<void> _toggleSingle(bool on) async {
-    final ctl = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) => AlertDialog(
-      title: Text(on ? 'Bật ngoại lệ duyệt một người?' : 'Tắt ngoại lệ duyệt một người?'),
-      content: TextField(controller: ctl, autofocus: true, maxLength: 500, onChanged: (_) => set(() {}), decoration: InputDecoration(labelText: 'Lý do (ghi vào nhật ký)', hintText: on ? 'Ví dụ: BTC chỉ có một người' : 'Ví dụ: đã có thêm người duyệt')),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')), FilledButton(onPressed: ctl.text.trim().length < 5 ? null : () => Navigator.pop(ctx, true), child: const Text('Xác nhận'))])));
-    final reason = ctl.text.trim(); ctl.dispose();
-    if (ok != true) return;
-    await _act(() async { await auth.dio.post('seasons/${widget.seasonId}/single-approver', data: {'enabled': on, 'reason': reason}); }, on ? 'Đã bật ngoại lệ duyệt một người.' : 'Đã tắt ngoại lệ duyệt một người.');
+    final reason = await askReason(context, on ? 'Bật ngoại lệ duyệt một người?' : 'Tắt ngoại lệ duyệt một người?',
+      minLength: 5, maxLength: 500, hint: 'Ít nhất 5 ký tự');
+    if (!mounted || reason == null) return;
+    await _post('$_season/single-approver', {'enabled': on, 'reason': reason},
+      on ? 'Đã bật ngoại lệ duyệt một người.' : 'Đã tắt ngoại lệ duyệt một người.');
   }
+
+  Future<void> _result(Map m, String score, String action) async {
+    final path = "matches/${m['id']}/$action";
+    if (action == 'confirm') {
+      if (!await confirmAction(context, 'Duyệt biên bản?', action: 'Duyệt',
+        detail: '$score\nKết quả sẽ được công bố và dùng để cập nhật bảng xếp hạng, nhánh đấu.') || !mounted) { return; }
+      await _post(path, {'reportId': m['report']['id']}, 'Đã duyệt kết quả.');
+      return;
+    }
+    final reopen = action == 'reopen';
+    final reason = await askReason(context, reopen ? 'Mở lại kết quả chính thức?' : 'Trả lại biên bản?',
+      detail: reopen ? '$score\nKết quả sẽ bị gỡ khỏi bảng xếp hạng. Các suất đi tiếp liên quan sẽ được xét lại.'
+        : '$score\nTrọng tài cần sửa và gửi lại. Bảng xếp hạng và nhánh đấu chưa thay đổi.',
+      action: reopen ? 'Mở lại' : 'Trả lại');
+    if (!mounted || reason == null) return;
+    await _post(path, {'reason': reason, if (!reopen) 'reportId': m['report']['id']},
+      reopen ? 'Đã mở lại kết quả.' : 'Đã trả biên bản.');
+  }
+
+  Future<void> _admin(Map m) async {
+    var kind = 'FORFEIT', loser = 'home', home = '0', away = '3', reason = '';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+      final h = int.tryParse(home), a = int.tryParse(away);
+      final valid = h != null && a != null && h >= 0 && a >= 0 && h <= 20 && a <= 20 && (loser == 'home' ? h < a : h > a);
+      return AlertDialog(scrollable: true, title: const Text('Xử lý hành chính'),
+        content: Column(mainAxisSize: MainAxisSize.min, spacing: Space.md, children: [
+          DropdownButtonFormField<String>(initialValue: kind, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Quyết định'),
+            items: const [DropdownMenuItem(value: 'FORFEIT', child: Text('Xử thua')),
+              DropdownMenuItem(value: 'WITHDRAWAL', child: Text('Rút lui'))],
+            onChanged: (v) => set(() => kind = v!)),
+          DropdownButtonFormField<String>(initialValue: loser, isExpanded: true,
+            decoration: InputDecoration(labelText: kind == 'FORFEIT' ? 'Đội bị xử thua' : 'Đội rút lui'),
+            items: [for (final s in ['home', 'away']) DropdownMenuItem(value: s, child: Text('${m[s]}'))],
+            onChanged: (v) => set(() {
+              if (v != loser) { loser = v!; (home, away) = (away, home); }
+            })),
+          for (final s in ['home', 'away']) TextFormField(key: ValueKey('$loser-$s'),
+            initialValue: s == 'home' ? home : away, keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: 'Số bàn của ${m[s]}'),
+            onChanged: (v) => set(() { if (s == 'home') { home = v; } else { away = v; } })),
+          if (!valid) const Text('Nhập 0–20 bàn mỗi đội. Đội thua phải có ít bàn hơn.'),
+          TextField(maxLength: 300, decoration: const InputDecoration(labelText: 'Lý do (ít nhất 3 ký tự)'),
+            onChanged: (v) => set(() => reason = v.trim())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+          FilledButton(onPressed: valid && reason.length >= 3 ? () => Navigator.pop(ctx, true) : null, child: const Text('Tiếp tục')),
+        ]);
+    }));
+    if (!mounted || ok != true) return;
+    if (!await confirmAction(context, 'Công bố kết quả hành chính?',
+      detail: "${kind == 'FORFEIT' ? 'Xử thua' : 'Rút lui'}: ${m[loser]}\n${m['home']} $home – $away ${m['away']}\n$reason\nBảng xếp hạng và nhánh đấu sẽ được cập nhật.",
+      action: 'Công bố', danger: true) || !mounted) { return; }
+    await _post("matches/${m['id']}/administrative", {'kind': kind, 'reason': reason,
+      'winnerSeasonTeamId': m[loser == 'home' ? 'awayTeamId' : 'homeTeamId'],
+      'decisionHome': int.parse(home), 'decisionAway': int.parse(away)}, 'Đã công bố kết quả hành chính.');
+  }
+
+  Future<void> _discipline(Map d, String action) async {
+    final detail = "${d['player']} · ${d['team']}";
+    final appeal = action == 'APPEAL';
+    var games = "${d['games'] ?? 1}";
+    String? reason;
+    if (action == 'APPROVE') {
+      var note = '';
+      reason = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final n = int.tryParse(games);
+        return AlertDialog(scrollable: true, title: const Text('Duyệt án'), content: Column(
+          mainAxisSize: MainAxisSize.min, spacing: Space.md, children: [
+            Text(detail),
+            TextFormField(initialValue: games, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Số trận treo giò (1–20)'), onChanged: (v) => set(() => games = v)),
+            TextField(maxLength: 300, decoration: const InputDecoration(labelText: 'Lý do (ít nhất 3 ký tự)'),
+              onChanged: (v) => set(() => note = v.trim())),
+          ]), actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
+            FilledButton(onPressed: n != null && n >= 1 && n <= 20 && note.length >= 3
+              ? () => Navigator.pop(ctx, note) : null, child: const Text('Duyệt án')),
+          ]);
+      }));
+    } else {
+      final title = appeal ? 'Gửi khiếu nại' : action == 'REVOKE' ? 'Thu hồi án' : 'Từ chối án';
+      reason = await askReason(context, title, detail: detail, action: title, maxLength: appeal ? 2000 : 300);
+    }
+    if (!mounted || reason == null) return;
+    if (appeal) {
+      await _post('$_season/appeals', {'disciplineId': d['id'], 'body': reason}, 'Đã gửi khiếu nại.');
+    } else {
+      await _post("$_season/discipline/${d['id']}/decide", {'action': action, 'reason': reason,
+        if (action == 'APPROVE') 'games': int.parse(games), 'expectedVersion': d['version']}, 'Đã cập nhật án kỷ luật.');
+    }
+  }
+
+  Future<void> _decideAppeal(Map a, bool accept) async {
+    final action = accept ? 'Chấp nhận' : 'Bác bỏ';
+    final reason = await askReason(context, '$action khiếu nại?', action: action,
+      detail: accept ? "${a['body']}\nÁn kỷ luật còn hiệu lực sẽ được thu hồi." : "${a['body']}");
+    if (reason == null || !mounted) { return; }
+    await _post("$_season/appeals/${a['id']}/decide", {'outcome': accept ? 'ACCEPTED' : 'REJECTED',
+      'decision': reason, 'expectedVersion': a['version']}, 'Đã xử lý khiếu nại.');
+  }
+
+  static bool _undecided(Map d) => const {'PROPOSED', 'REVIEW_REQUIRED'}.contains(d['status']);
 
   @override
   Widget build(BuildContext context) {
@@ -57,12 +170,13 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
       ..sort((a, b) { final s = _order.indexOf('${a['status']}') - _order.indexOf('${b['status']}'); return s != 0 ? s : (b['round'] as int? ?? 0) - (a['round'] as int? ?? 0); });
     final pending = _matches.where((m) => m['status'] == 'SUBMITTED').length;
     return Scaffold(
-      appBar: PageBar(maxWidth: 1000, title: const Text('Duyệt kết quả và kỷ luật'), leading: BackButton(onPressed: () => context.go('/manage/${widget.seasonId}'))),
+      appBar: PageBar(maxWidth: 1000, actions: [IconButton(tooltip: 'Tải lại', onPressed: busy ? null : () => run(_load), icon: const Icon(Icons.refresh))], title: Text(_viewResults ? 'Duyệt kết quả và kỷ luật' : 'Kỷ luật và khiếu nại'), leading: BackButton(onPressed: () => _viewResults ? context.go('/manage/${widget.seasonId}') : context.go('/teams'))),
       body: PageBody(maxWidth: 1000, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: c.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Text(notice!)))),
+        if (notice != null) NoticeBanner(notice!, error: true),
+        if (_viewResults) ...[
         // P21.U6: BTC of the season turns the one-person approval exception on/off (owner decision; was admin-only per SRS §3.3).
-        Padding(padding: const EdgeInsets.only(top: Space.sm), child: Container(padding: const EdgeInsets.all(Space.md),
+        if (_organizer) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Container(padding: const EdgeInsets.all(Space.md),
           decoration: BoxDecoration(color: _single?['enabled'] == true ? c.tertiaryContainer : c.surfaceContainer, borderRadius: BorderRadius.circular(12)),
           child: LayoutBuilder(builder: (context, box) {
             final button = _single?['enabled'] == true
@@ -83,6 +197,7 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
           action: OutlinedButton(onPressed: () => setState(() { _status = ''; _round = null; _team = null; _shown = _page; }), child: const Text('Xem tất cả trận')))),
         if (shown.isNotEmpty) Card(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (i, m) in shown.take(_shown).indexed) ...[if (i > 0) const Divider(height: 1), _match(m)]])),
         if (shown.length > _shown) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Center(child: TextButton.icon(onPressed: () => setState(() => _shown += 20), icon: const Icon(Icons.expand_more), label: Text('Xem thêm (còn ${shown.length - _shown} trận)')))),
+        ],
         SectionHeader('Kỷ luật (${_decisions.length})', subtitle: 'Án đề xuất từ thẻ phạt; BTC duyệt hoặc từ chối.'),
         if (!busy && _decisions.isEmpty) const Card(child: EmptyState(icon: Icons.style_outlined, message: 'Chưa có án kỷ luật.')),
         if (_decisions.isNotEmpty) Card(child: Column(children: [for (final (i, d) in _decisions.take(_shownDecisions).indexed) ...[
@@ -93,24 +208,38 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
               Expanded(child: Text('${d['player']} (${d['team']})', style: t.titleSmall)),
               StatusBadge(decisionLabel(d['status'] as String), tone: d['status'] == 'APPROVED' ? BadgeTone.success : d['status'] == 'REJECTED' || d['status'] == 'REVOKED' ? BadgeTone.neutral : BadgeTone.warning),
             ]),
-            Padding(padding: const EdgeInsets.only(left: 32), child: Text('${_reasonText[d['reason']] ?? d['reason']} • ${d['games'] ?? '-'} trận • đã chấp hành ${d['served']}', style: t.bodySmall)),
-            if (['PROPOSED', 'REVIEW_REQUIRED'].contains(d['status'])) Padding(padding: const EdgeInsets.only(left: 32, top: Space.sm), child: Wrap(spacing: Space.sm, children: [
-              FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('seasons/${widget.seasonId}/discipline/${d['id']}/decide', data: {'action': 'APPROVE', 'games': d['games'] ?? 1, 'reason': 'BTC duyệt án đình chỉ', 'expectedVersion': d['version']}); }, 'Đã duyệt án.'), child: const Text('Duyệt án')),
-              TextButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('seasons/${widget.seasonId}/discipline/${d['id']}/decide', data: {'action': 'REJECT', 'reason': 'BTC không áp dụng án', 'expectedVersion': d['version']}); }, 'Đã từ chối án.'), child: const Text('Từ chối')),
-            ])),
+            Padding(padding: const EdgeInsets.only(left: 32), child: Text('${_reasonText[d['reason']] ?? 'Vi phạm kỷ luật'} • ${d['games'] ?? '-'} trận • đã chấp hành ${d['served']}', style: t.bodySmall)),
+            Wrap(spacing: Space.sm, children: [
+              if (_organizer && _undecided(d)) ...[
+                FilledButton(onPressed: busy ? null : () => _discipline(d, 'APPROVE'), child: const Text('Duyệt án')),
+                TextButton(onPressed: busy ? null : () => _discipline(d, 'REJECT'), child: const Text('Từ chối')),
+              ],
+              if (_organizer && d['status'] == 'APPROVED')
+                OutlinedButton(onPressed: busy ? null : () => _discipline(d, 'REVOKE'), child: const Text('Thu hồi án')),
+              if (d['canAppeal'] == true && (_undecided(d) || d['status'] == 'APPROVED') &&
+                  !_appeals.any((a) => a['disciplineId'] == d['id'] && ['OPEN', 'IN_REVIEW'].contains(a['status'])))
+                OutlinedButton(onPressed: busy ? null : () => _discipline(d, 'APPEAL'), child: const Text('Gửi khiếu nại')),
+            ]),
           ])),
         ]])),
         if (_decisions.length > _shownDecisions) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Center(child: TextButton.icon(onPressed: () => setState(() => _shownDecisions += 20), icon: const Icon(Icons.expand_more), label: Text('Xem thêm (còn ${_decisions.length - _shownDecisions} án)')))),
         if (_appeals.isNotEmpty) ...[
-          SectionHeader('Khiếu nại (${_appeals.length})', subtitle: 'Chỉ xem trên giao diện này; chưa có nút quyết định khiếu nại.'),
+          SectionHeader('Khiếu nại (${_appeals.length})'),
           Card(child: Column(children: [for (final (i, a) in _appeals.indexed) ...[
             if (i > 0) const Divider(),
-            ListTile(
-              leading: Icon(Icons.gavel_outlined, color: c.primary),
-              title: Text('${a['body'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
-              subtitle: Text([if (a['deadline'] != null) 'Hạn xử lý ${dayLabel(a['deadline'])}', if ((a['decision'] ?? '').toString().isNotEmpty) 'Quyết định: ${a['decision']}'].join(' • ')),
-              trailing: StatusBadge(_appealStatus[a['status']] ?? '${a['status']}', tone: switch (a['status']) { 'ACCEPTED' => BadgeTone.success, 'REJECTED' => BadgeTone.neutral, _ => BadgeTone.warning }),
-            ),
+            Padding(padding: const EdgeInsets.all(Space.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              StatusBadge(_appealStatus[a['status']] ?? 'Chưa rõ trạng thái', tone: switch (a['status']) {
+                'ACCEPTED' => BadgeTone.success, 'REJECTED' => BadgeTone.neutral, _ => BadgeTone.warning }),
+              for (final d in _decisions.where((d) => d['id'] == a['disciplineId']))
+                Text("${d['player']} · ${d['team']} · ${_reasonText[d['reason']] ?? 'Kỷ luật'}", style: t.titleSmall),
+              Text("${a['body'] ?? ''}"),
+              if (a['deadline'] != null) Text("Hạn xử lý: ${ymdLabel(DateTime.tryParse(a['deadline'].toString())?.toLocal().toIso8601String() ?? '')}"),
+              if (a['decision'] != null) Text("Căn cứ quyết định: ${a['decision']}"),
+              if (_organizer && ['OPEN', 'IN_REVIEW'].contains(a['status'])) Wrap(spacing: Space.sm, children: [
+                FilledButton(onPressed: busy ? null : () => _decideAppeal(a, true), child: const Text('Chấp nhận')),
+                OutlinedButton(onPressed: busy ? null : () => _decideAppeal(a, false), child: const Text('Bác bỏ')),
+              ]),
+            ])),
           ]])),
         ],
       ]),
@@ -149,21 +278,27 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
       name.isEmpty ? Icon(Icons.help_outline, size: 26, color: c.onSurfaceVariant) : TeamCrest(name: name, size: 26), const SizedBox(width: 10),
       Expanded(child: Text(name.isEmpty ? 'Chưa xác định' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall)), const SizedBox(width: Space.sm),
       Text(g == null ? '–' : '$g', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()]))]); }
-    final note = [if (m['report'] != null) 'Biên bản v${(m['report'] as Map)['versionNo']}', if (shootout != null) 'Luân lưu ${shootout['home']}–${shootout['away']}', if (official?['administrative'] == true) 'Xử hành chính', if ('${body?['notes'] ?? ''}'.isNotEmpty) 'Ghi chú: ${body!['notes']}'].join(' · ');
+    final note = [if (m['report'] != null) 'Biên bản lần ${(m['report'] as Map)['versionNo']}', if (shootout != null) 'Luân lưu ${shootout['home']}–${shootout['away']}', if (official?['administrative'] == true) 'Xử hành chính', if ('${body?['notes'] ?? ''}'.isNotEmpty) 'Ghi chú: ${body!['notes']}'].join(' · ');
     final head = [
-      Text('Vòng ${m['round']}${m['label'] != null ? ' · ${m['label']}' : ''}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+      Text('Vòng ${m['round']}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
       StatusBadge(statusLabel(m['status'] as String), tone: StatusBadge.toneForMatch(m['status'] as String?)),
       if (m['singleApprover'] == true) const StatusBadge(singleApproverLabel, tone: BadgeTone.warning, icon: Icons.person_outline),
     ];
     final teams = Semantics(label: '${m['home']} – ${m['away']}${goals('home') == null ? '' : ', ${goals('home')} – ${goals('away')}'}', excludeSemantics: true, child: Column(children: [team('home'), const SizedBox(height: 6), team('away')]));
+    final score = "${m['home']} ${goals('home')} – ${goals('away')} ${m['away']}${shootout == null ? '' : " (luân lưu ${shootout['home']}–${shootout['away']})"}";
     final actions = Wrap(spacing: Space.sm, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      if (m['status'] == 'SUBMITTED') ...[
-        FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('matches/${m['id']}/confirm', data: {'reportId': (m['report'] as Map)['id']}); }, 'Đã duyệt; bảng xếp hạng chính thức đã cập nhật.'), child: const Text('Duyệt')),
-        OutlinedButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('matches/${m['id']}/report/return', data: {'reportId': (m['report'] as Map)['id'], 'reason': 'Cần trọng tài kiểm tra lại biên bản'}); }, 'Đã trả biên bản.'), child: const Text('Trả lại')),
+      if (_organizer && m['status'] == 'SUBMITTED' && m['report'] != null) ...[
+        FilledButton(onPressed: busy ? null : () => _result(m, score, 'confirm'), child: const Text('Duyệt')),
+        OutlinedButton(onPressed: busy ? null : () => _result(m, score, 'report/return'), child: const Text('Trả lại')),
       ],
-      if (m['status'] == 'CONFIRMED') OutlinedButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('matches/${m['id']}/reopen', data: {'reason': 'BTC mở lại để hiệu chỉnh kết quả'}); }, 'Đã mở lại kết quả; bảng xếp hạng đã tính lại.'), child: const Text('Mở lại')),
-      if (m['status'] == 'LIVE' || m['status'] == 'FINISHED') TextButton(onPressed: () => context.go('/matches/${m['id']}/live'), child: const Text('Điều hành')),
-      ExportButtons(label: 'Biên bản', kind: 'report', path: 'seasons/${widget.seasonId}/export/matches/${m['id']}/report'),
+      if (_organizer && m['status'] == 'CONFIRMED')
+        OutlinedButton(onPressed: busy ? null : () => _result(m, score, 'reopen'), child: const Text('Mở lại')),
+      if (_organizer && ['DRAFT', 'SCHEDULED', 'POSTPONED'].contains(m['status']))
+        OutlinedButton(onPressed: busy ? null : () => _admin(m), child: const Text('Xử lý hành chính')),
+      if (_organizer && ['LIVE', 'FINISHED'].contains(m['status']))
+        TextButton(onPressed: () => context.go('/matches/${m['id']}/live'), child: const Text('Điều hành')),
+      if (m['report'] != null || official != null)
+        ExportButtons(label: 'Biên bản', kind: 'report', path: 'seasons/${widget.seasonId}/export/matches/${m['id']}/report'),
     ]);
     final noteText = Text(note, maxLines: 3, overflow: TextOverflow.ellipsis, style: t.bodySmall?.copyWith(color: c.onSurfaceVariant));
     return Padding(padding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: 12), child: LayoutBuilder(builder: (context, box) => box.maxWidth >= 760
@@ -178,4 +313,4 @@ class _ResultsPageState extends ConsumerState<ResultsPage> with ApiPage {
   }
 }
 
-const _appealStatus = {'OPEN': 'Mới nộp', 'IN_REVIEW': 'Đang xem xét', 'ACCEPTED': 'Chấp nhận', 'REJECTED': 'Bác bỏ'};
+const _appealStatus = {'CLOSED': 'Đã đóng', 'OPEN': 'Mới nộp', 'IN_REVIEW': 'Đang xem xét', 'ACCEPTED': 'Chấp nhận', 'REJECTED': 'Bác bỏ'};

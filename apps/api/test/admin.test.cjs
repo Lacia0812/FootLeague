@@ -133,7 +133,7 @@ test('Admin lock/unlock account: sessions revoked, audit, non-admin 403, no self
     const { hashPassword } = require('../dist/auth/crypto'); const password = 'Correct-Horse-9-Battery';
     await db.query('UPDATE users SET password_hash=$2,email_verified_at=now() WHERE id=$1', [target.user, await hashPassword(password)]);
     await ok(call(admin, 'POST', `admin/users/${target.user}/lock`, { reason: 'Khóa 1 ngày', duration: '1D' }));
-    assert.equal((await call(null, 'POST', 'auth/login', { email, password })).status, 401, 'locked: login refused');
+    { const r = await call(null, 'POST', 'auth/login', { email, password }); assert.equal(r.status, 403, 'locked: login refused'); assert.equal(r.body.code, 'ACCOUNT_LOCKED'); assert.ok(r.body.lockedUntil, 'timed lock reports its end'); }
     await db.query("UPDATE users SET locked_until=now()-interval '1 second' WHERE id=$1", [target.user]);
     assert.equal((await call(null, 'POST', 'auth/login', { email, password })).status, 200, 'expired lock: login works');
     assert.equal((await db.query('SELECT status FROM users WHERE id=$1', [target.user])).rows[0].status, 'ACTIVE');

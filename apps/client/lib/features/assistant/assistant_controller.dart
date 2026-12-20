@@ -6,7 +6,7 @@ import 'assistant_models.dart';
 import 'assistant_repository.dart';
 
 /// Why a request produced no reply; each maps to a Vietnamese message and the actions the UI offers.
-enum AssistantProblem { network, stopped, session, disabled, limit, busy, invalid, server }
+enum AssistantProblem { network, stopped, session, disabled, limit, busy, conflict, invalid, server }
 
 const problemText = {
   AssistantProblem.network: 'Không kết nối được tới máy chủ. Kiểm tra mạng rồi thử lại.',
@@ -15,6 +15,7 @@ const problemText = {
   AssistantProblem.disabled: 'Trợ lý hiện không khả dụng.',
   AssistantProblem.limit: 'Bạn đã hỏi quá nhiều trong thời gian ngắn. Hãy thử lại sau ít phút.',
   AssistantProblem.busy: 'Câu hỏi trước vẫn đang được xử lý. Hãy đợi giây lát.',
+  AssistantProblem.conflict: 'Yêu cầu trùng mã nhưng khác nội dung. Hãy gửi lại câu hỏi.',
   AssistantProblem.invalid: 'Câu hỏi chưa hợp lệ (tối đa 500 ký tự).',
   AssistantProblem.server: 'Dịch vụ trợ lý tạm lỗi. Hãy thử lại sau.',
 };
@@ -88,6 +89,11 @@ class AssistantController extends Notifier<AssistantState> {
 
   static AssistantProblem _problemOf(DioException e) {
     if (CancelToken.isCancel(e)) return AssistantProblem.stopped;
+    final data = e.response?.data;
+    if (data is Map) {
+      if (data['code'] == 'ASSISTANT_BUSY') return AssistantProblem.busy;
+      if (data['code'] == 'IDEMPOTENCY_CONFLICT') return AssistantProblem.conflict;
+    }
     switch (e.response?.statusCode) {
       case null: return AssistantProblem.network;
       case 401: return AssistantProblem.session;

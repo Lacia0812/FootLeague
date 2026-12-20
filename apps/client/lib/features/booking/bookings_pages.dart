@@ -138,12 +138,12 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
   Future<void> _payment() async {
     var kind = 'PAYMENT', method = 'CASH'; final b = _b!;
     final amount = TextEditingController(text: '${(b['paymentSummary']?['outstanding'] as num?) ?? b['totalAmount']}'), note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) => AlertDialog(title: const Text('Ghi nhận tiền thu tại sân'), content: Column(mainAxisSize: MainAxisSize.min, children: [
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) => AlertDialog(scrollable: true, title: const Text('Ghi nhận tiền thu tại sân'), content: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text(demoNotice),
       DropdownButtonFormField<String>(initialValue: kind, decoration: const InputDecoration(labelText: 'Loại'), items: [for (final k in recordPaymentKinds) DropdownMenuItem(value: k, child: Text(paymentKindLabels[k]!))], onChanged: (v) => setLocal(() { kind = v!; })),
       DropdownButtonFormField<String>(initialValue: method, decoration: const InputDecoration(labelText: 'Hình thức'), items: [for (final m in recordPaymentMethods) DropdownMenuItem(value: m, child: Text(paymentMethodLabels[m]!))], onChanged: (v) => setLocal(() { method = v!; })),
-      TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Số tiền (₫)')), TextField(controller: note, decoration: const InputDecoration(labelText: 'Ghi chú')),
-    ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Đóng')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ghi nhận'))])));
+      TextField(controller: amount, keyboardType: TextInputType.number, onChanged: (_) => setLocal(() {}), decoration: InputDecoration(labelText: 'Số tiền (₫)', errorText: (int.tryParse(amount.text.trim()) ?? 0) > 0 ? null : 'Nhập số tiền là số nguyên dương, ví dụ 300000')), TextField(controller: note, decoration: const InputDecoration(labelText: 'Ghi chú')),
+    ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')), FilledButton(onPressed: (int.tryParse(amount.text.trim()) ?? 0) > 0 ? () => Navigator.pop(ctx, true) : null, child: const Text('Ghi nhận'))])));
     final value = int.tryParse(amount.text.trim()); final text = note.text.trim(); amount.dispose(); note.dispose();
     if (ok != true || value == null) return;
     await run(() async {
@@ -184,7 +184,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
       appBar: PageBar(maxWidth: 900, title: const Text('Lượt đặt sân'), leading: BackButton(onPressed: () => goBack(context, venue ? '/manage/rental' : '/bookings'))),
       body: PageBody(maxWidth: 900, children: [
       if (b == null && busy) const LinearProgressIndicator(),
-      if (b == null && notice != null) Card(child: EmptyState(icon: Icons.search_off, message: notice!, action: OutlinedButton(onPressed: () => context.go(venue ? '/manage/rental' : '/bookings'), child: const Text('Quay lại')))),
+      if (b == null && notice != null) Card(child: EmptyState(icon: Icons.search_off, message: notice!, action: OutlinedButton(onPressed: () => context.canPop() ? context.pop() : context.go(venue ? '/manage/rental' : '/bookings'), child: const Text('Quay lại')))),
       if (b != null) ...[
         Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -207,7 +207,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
             if (actions.contains('confirm')) FilledButton.icon(onPressed: busy ? null : () => _command('confirm', {}, 'Đã xác nhận lượt đặt.'), icon: const Icon(Icons.check), label: const Text('Xác nhận')),
             if (actions.contains('reject')) OutlinedButton.icon(onPressed: busy ? null : () async { final r = await _ask('Từ chối lượt đặt ${b['code']}?', detail: 'Khách sẽ thấy lý do này.', action: 'Từ chối'); if (r != null) await _command('reject', {'reason': r}, 'Đã từ chối.'); }, icon: const Icon(Icons.block), label: const Text('Từ chối')),
             if (actions.contains('complete')) FilledButton.icon(onPressed: busy ? null : () => _command('complete', {}, 'Đã đánh dấu hoàn thành.'), icon: const Icon(Icons.task_alt), label: const Text('Hoàn thành')),
-            if (actions.contains('noShow')) OutlinedButton.icon(onPressed: busy ? null : () => _command('no-show', {}, 'Đã ghi nhận khách không đến.'), icon: const Icon(Icons.person_off_outlined), label: const Text('Khách không đến')),
+            if (actions.contains('noShow')) OutlinedButton.icon(onPressed: busy ? null : () async { if (await confirmAction(context, 'Ghi nhận khách không đến?', detail: 'Lượt đặt chuyển sang trạng thái khách không đến và áp dụng chính sách của sân.', action: 'Ghi nhận', danger: true) && mounted) await _command('no-show', {}, 'Đã ghi nhận khách không đến.'); }, icon: const Icon(Icons.person_off_outlined), label: const Text('Khách không đến')),
             if (actions.contains('payment')) OutlinedButton.icon(onPressed: busy ? null : _payment, icon: const Icon(Icons.payments_outlined), label: const Text('Ghi nhận tiền thu')),
             if (actions.contains('reschedule')) OutlinedButton.icon(onPressed: busy ? null : _reschedule, icon: const Icon(Icons.edit_calendar), label: const Text('Đổi giờ')),
             if (b['seriesId'] != null && venue && b['status'] == 'REQUESTED') OutlinedButton.icon(onPressed: busy ? null : () => _seriesAction('confirm'), icon: const Icon(Icons.done_all), label: const Text('Xác nhận cả loạt')),

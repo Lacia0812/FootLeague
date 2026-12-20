@@ -43,9 +43,9 @@ class _ScenePainter extends CustomPainter {
   _ScenePainter(this.time, this.pointer, this.labels, this.centre, this.horizon) : super(repaint: Listenable.merge([time, pointer]));
   final ValueListenable<double> time; final ValueNotifier<Offset>? pointer; final List<TextPainter> labels; final double centre, horizon;
 
-  static const steps = ['Tạo giải', 'Bốc thăm', 'Xếp lịch', 'Ghi tỉ số'];
+  static const steps = ['Tạo giải', 'Xếp lịch', 'Ghi tỉ số'];
   /// Passing move on the pitch: x across (0..1), depth (0 = near touchline, 1 = goal line).
-  static const _players = [Offset(.24, .10), Offset(.66, .26), Offset(.30, .50), Offset(.64, .76)];
+  static const _players = [Offset(.24, .10), Offset(.66, .34), Offset(.30, .64)];
   static const _rivals = [Offset(.46, .20), Offset(.50, .42), Offset(.44, .68), Offset(.58, .60), Offset(.36, .84)];
   static const _leg = 1.55, _hold = .55, _party = 2.4;
   static const _far = 2.1; // how strongly the far end shrinks

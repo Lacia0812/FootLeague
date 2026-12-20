@@ -19,7 +19,7 @@ export class MeController {
       COALESCE((SELECT t.name FROM role_bindings r JOIN teams t ON t.id=r.team_id WHERE r.user_id=u.id AND r.role='TEAM_MANAGER' AND r.revoked_at IS NULL ORDER BY r.created_at LIMIT 1),
         (SELECT t.name FROM players p JOIN team_memberships m ON m.player_id=p.id AND m.ends_at IS NULL JOIN teams t ON t.id=m.team_id WHERE p.user_id=u.id ORDER BY m.starts_at DESC LIMIT 1)) AS "teamName"
       FROM users u WHERE id=$1`, [identity.userId])).rows[0];
-    return { ...row, roles: await this.permissions.bindings(identity.userId) };
+    return { ...row, roles: await this.permissions.displayRoles(identity.userId) };
   }
   @Patch('me')
   async update(@Body() input: unknown, @Req() req: Request) {
@@ -72,11 +72,11 @@ export class MeController {
   @Get('me/dashboard')
   async dashboard(@Req() req: Request) {
     const identity = await this.sessions.authenticate(req.header('authorization')); const uid = identity.userId; const db = this.store.pool;
-    const roles = await this.permissions.bindings(uid);
+    const roles = await this.permissions.displayRoles(uid);
     // FR-34: every number is computed from the bindings active right now (same scope rule as seasons/managed), never cached on the client.
     const organizer = roles.some(r => r.role === 'ORGANIZER');
     const review = organizer ? (await db.query(`WITH ms AS (SELECT s.id FROM seasons s WHERE EXISTS(SELECT 1 FROM role_bindings r WHERE r.user_id=$1 AND r.role='ORGANIZER' AND r.revoked_at IS NULL
-        AND ((r.scope_type='SEASON' AND r.season_id=s.id) OR (r.scope_type='ORGANIZATION' AND r.organization_id=s.organization_id))))
+        AND ((r.scope_type='SEASON' AND r.season_id=s.id) OR (r.scope_type='ORGANIZATION' AND r.organization_id=s.organization_id))) AND s.status<>'CANCELLED' AND s.deleted_at IS NULL)
       SELECT (SELECT count(*)::int FROM ms) AS seasons,
         (SELECT count(*)::int FROM registrations g WHERE g.season_id IN (SELECT id FROM ms) AND g.status='SUBMITTED') AS registrations,
         (SELECT count(*)::int FROM matches m WHERE m.season_id IN (SELECT id FROM ms) AND m.status='SUBMITTED') AS reports`, [uid])).rows[0] : null;
@@ -108,6 +108,14 @@ export class MeController {
   @Get('admin/audit-logs')
   async auditLogs(@Query() q: Record<string, unknown>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     res.setHeader('Cache-Control', 'no-store'); return this.permissions.auditLogs(await this.sessions.authenticate(req.header('authorization')), q);
+  }
+  @Post('admin/users')
+  async createUser(@Body() input: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return this.permissions.createUser(await this.sessions.authenticate(req.header('authorization')), input, String(res.getHeader('X-Request-Id')));
+  }
+  @Post('admin/users/:id/password')
+  async resetPassword(@Param('id') id: string, @Body() input: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    res.status(200); return this.permissions.resetPassword(await this.sessions.authenticate(req.header('authorization')), id, input, String(res.getHeader('X-Request-Id')));
   }
   @Post('admin/users/:id/lock')
   async lock(@Param('id') id: string, @Body() input: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {

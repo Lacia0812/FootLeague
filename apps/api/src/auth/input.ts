@@ -10,6 +10,9 @@ export function string(value: unknown, field: string, min: number, max: number):
   if (typeof value !== 'string' || [...value].length < min || [...value].length > max) throw new AuthError('INVALID_INPUT', 'Check the highlighted fields', 422, { [field]: [`Length must be ${min}–${max}`] });
   return value;
 }
+export function passwordInput(value: unknown): string {
+  return string(value, 'password', 12, 128);
+}
 export function email(value: unknown): string {
   const result = string(value, 'email', 3, 254).trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) throw new AuthError('INVALID_INPUT', 'Invalid email', 422, { email: ['Invalid email'] });

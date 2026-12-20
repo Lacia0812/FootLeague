@@ -101,7 +101,7 @@ test('real SMTP links, duplicate email, one-use/expired tokens, refresh replay, 
     await store.pool.query("INSERT INTO auth_action_tokens(token_hash,user_id,purpose,expires_at) VALUES($1,$2,'RESET',now()-interval '1 second')", [digest(rawExpired), user[0].id]);
     assert.equal((await request('auth/reset-password', { token: rawExpired, password })).status, 422);
     await store.pool.query("UPDATE users SET status='LOCKED' WHERE id=$1", [user[0].id]);
-    assert.equal((await request('auth/login', { email: address, password: password + 'new' })).status, 401);
+    { const r = await request('auth/login', { email: address, password: password + 'new' }); assert.equal(r.status, 403); assert.equal(r.body.code, 'ACCOUNT_LOCKED'); }
     for (let i = 0; i < 10; i++) await store.limit(`test-${address}`, 10);
     await assert.rejects(store.limit(`test-${address}`, 10), e => e.getStatus() === 429);
   } finally { await app.close(); }

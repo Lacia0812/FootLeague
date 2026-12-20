@@ -49,3 +49,19 @@ class LoadingList extends StatelessWidget {
     ]))));
   }
 }
+
+/// Inline page message that tells success and failure apart (colour + icon). [error] null = guess from the text.
+class NoticeBanner extends StatelessWidget {
+  const NoticeBanner(this.message, {super.key, this.error, this.onClose});
+  final String message; final bool? error; final VoidCallback? onClose;
+  static bool looksLikeError(String s) { final t = s.toLowerCase(); return t.startsWith('không') || t.contains('lỗi') || t.contains('thất bại') || t.contains('chưa thể') || t.contains('vui lòng'); }
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme; final bad = error ?? looksLikeError(message);
+    return Card(color: bad ? cs.errorContainer : cs.secondaryContainer, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10), child: Row(children: [
+      Icon(bad ? Icons.error_outline : Icons.check_circle_outline, color: bad ? cs.onErrorContainer : cs.onSecondaryContainer, size: 20), const SizedBox(width: 10),
+      Expanded(child: Text(message, style: TextStyle(color: bad ? cs.onErrorContainer : cs.onSecondaryContainer))),
+      if (onClose != null) IconButton(visualDensity: VisualDensity.compact, onPressed: onClose, icon: const Icon(Icons.close, size: 18), tooltip: 'Đóng'),
+    ])));
+  }
+}

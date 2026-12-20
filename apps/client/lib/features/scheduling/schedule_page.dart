@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import '../../shared/ui/ui.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,7 +47,7 @@ class SchedulePage extends ConsumerStatefulWidget {
 }
 
 class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
-  String? _org;
+  String? _org, _seasonFormat;
   List<Map> _venues = [], _crews = [], _versions = [];
   Map<String, dynamic>? _detail, _job;
   List<Map> _violations = [];
@@ -61,16 +62,22 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
   @override
   void dispose() { for (final c in [_filter, _crew, _emails, _reason]) { c.dispose(); } super.dispose(); }
 
+  bool _viewPublished = false, _hasBoth = false;
+  String? _dynNotice;
   Future<void> _load() async {
     final season = (await auth.dio.get('seasons/${widget.seasonId}')).data as Map;
     _org = season['organizationId'] as String;
+    _seasonFormat = season['format'] as String?;
     _venues = ((await auth.dio.get('organizations/$_org/venues')).data['venues'] as List).cast<Map>();
     _crews = ((await auth.dio.get('organizations/$_org/referee-teams')).data['refereeTeams'] as List).cast<Map>();
     final cal = (await auth.dio.get('seasons/${widget.seasonId}/schedule-config')).data as Map;
     _calendar = cal['config'] as Map?; _matchMinutes = (cal['matchMinutes'] as num?)?.toInt() ?? 105;
     _versions = ((await auth.dio.get('seasons/${widget.seasonId}/schedules')).data['versions'] as List).cast<Map>();
     final open = _versions.where((v) => v['status'] == 'DRAFT' || v['status'] == 'VALIDATED').toList();
-    final show = open.isNotEmpty ? open.first : _versions.where((v) => v['current'] == true).toList().firstOrNull;
+    final current = _versions.where((v) => v['current'] == true).toList().firstOrNull;
+    _hasBoth = open.isNotEmpty && current != null;
+    // P22.46: with a draft open the organizer can still switch to the schedule in force (postpone, move, lineups).
+    final show = open.isNotEmpty && !(_viewPublished && current != null) ? open.first : current;
     _detail = show == null ? null : Map<String, dynamic>.from((await auth.dio.get('seasons/${widget.seasonId}/schedules/${show['id']}')).data as Map);
     _violations = ((_detail?['violations'] as List?) ?? const []).cast<Map>();
   }
@@ -87,9 +94,33 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
     notice = _job?['usable'] == true ? 'Có phương án đề xuất. Lịch hiện tại chưa thay đổi cho đến khi bạn chấp nhận.' : 'Không có phương án dùng được; giữ nguyên lịch hiện tại.';
   });
 
+  Future<void> _createSchedule() => run(() async {
+    try {
+      await auth.dio.get('seasons/${widget.seasonId}/draws/active');
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 404) rethrow;
+      await auth.dio.post('seasons/${widget.seasonId}/draws', data: {'reason': 'Tạo lịch thi đấu'});
+    }
+    await auth.dio.post(_base, data: {'reason': 'Lịch đầu tiên'});
+    await _load();
+    final pitches = _venues.expand((v) => (v['pitches'] as List).cast<Map>()).where((p) => p['status'] == 'ACTIVE').toList();
+    if (pitches.isEmpty || _crews.isEmpty) {
+      notice = 'Cần có ít nhất một sân và một tổ trọng tài.';
+      return;
+    }
+    final versionId = _versionId;
+    if (versionId == null) {
+      notice = 'Đã tạo bản nháp.';
+      return;
+    }
+    final r = (await auth.dio.post('$_base/$versionId/auto', data: {})).data as Map;
+    await _load();
+    notice = 'Đã tạo lịch: xếp ${r['assigned']} trận, còn ${(r['unassigned'] as List).length} trận chưa xếp được. Kiểm tra rồi bấm Công bố.';
+  });
+
   String? get _versionId => (_detail?['version'] as Map?)?['id'] as String?;
   bool get _editable => ['DRAFT', 'VALIDATED'].contains((_detail?['version'] as Map?)?['status']);
-  Future<void> _act(Future<void> Function() f, String done) => run(() async { await f(); await _load(); notice = done; });
+  Future<void> _act(Future<void> Function() f, String done) => run(() async { _dynNotice = null; await f(); await _load(); notice = _dynNotice ?? done; });
   String get _base => 'seasons/${widget.seasonId}/schedules';
 
   Future<void> _assignDialog(Map m) => _timeDialog(m, move: false);
@@ -183,12 +214,19 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
           if (((m['refereeResponses'] as List?) ?? const []).isEmpty) const StatusBadge('Trọng tài chưa xác nhận', tone: BadgeTone.warning),
         ])),
       ])),
+      if (_editable && a != null) IconButton(tooltip: 'Gỡ phân công', icon: const Icon(Icons.event_busy_outlined), onPressed: busy ? null : () async {
+        if (!await confirmAction(context, 'Gỡ phân công trận này?', detail: 'Giờ, sân và tổ trọng tài của trận bị xóa khỏi bản nháp; trận về danh sách chưa xếp. Hãy kiểm tra lại lịch trước khi công bố.', action: 'Gỡ phân công') || !mounted) return;
+        await _act(() async { await auth.dio.delete('$_base/$_versionId/assignments/${m['id']}'); }, 'Đã gỡ phân công. Trận về danh sách chưa xếp.');
+      }),
       if (_editable) Icon(Icons.edit_calendar_outlined, color: c.onSurfaceVariant),
       if (actions) PopupMenuButton<String>(tooltip: 'Thao tác', icon: const Icon(Icons.more_vert), onSelected: (v) {
         if (v == 'home') context.go('/lineups/${m['id']}/${m['homeTeamId']}');
         if (v == 'away') context.go('/lineups/${m['id']}/${m['awayTeamId']}');
         if (v == 'move') _timeDialog(m, move: true);
-        if (v == 'postpone') _act(() async { await auth.dio.post('seasons/${widget.seasonId}/matches/${m['id']}/postpone', data: {'reason': 'Hoãn theo quyết định của ban tổ chức'}); }, 'Đã hoãn trận.');
+        if (v == 'postpone') { () async {
+          final reason = await askReason(context, 'Hoãn trận ${m['home'] ?? ''} – ${m['away'] ?? ''}?', detail: 'Trận chuyển sang "Đã hoãn – chưa có lịch mới". Hai đội, trọng tài và người theo dõi nhận thông báo kèm lý do này.', action: 'Hoãn trận');
+          if (reason != null && mounted) await _act(() async { await auth.dio.post('seasons/${widget.seasonId}/matches/${m['id']}/postpone', data: {'reason': reason}); }, 'Đã hoãn trận.');
+        }(); }
       }, itemBuilder: (_) => [
         if (m['homeTeamId'] != null) PopupMenuItem(value: 'home', child: Text('Đội hình ${m['home']}')),
         if (m['awayTeamId'] != null) PopupMenuItem(value: 'away', child: Text('Đội hình ${m['away']}')),
@@ -257,19 +295,41 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
           Align(alignment: Alignment.centerLeft, child: OutlinedButton(onPressed: busy || _org == null ? null : () => _act(() async { await auth.dio.post('organizations/$_org/referee-teams', data: {'name': _crew.text.trim(), 'refereeEmails': _emails.text.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList()}); }, 'Đã thêm tổ trọng tài.'), child: const Text('Thêm tổ trọng tài'))),
         ])),
         const SizedBox(height: Space.md),
+        if (_hasBoth) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: SegmentedButton<bool>(
+          segments: const [ButtonSegment(value: false, icon: Icon(Icons.edit_calendar_outlined), label: Text('Bản nháp')), ButtonSegment(value: true, icon: Icon(Icons.event_available_outlined), label: Text('Lịch đang áp dụng'))],
+          selected: {_viewPublished}, onSelectionChanged: busy ? null : (v) { _viewPublished = v.first; run(_load); })),
         Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [Expanded(child: Text(version == null ? 'Chưa có lịch.' : 'Phiên bản ${version['versionNo']}', style: Theme.of(context).textTheme.titleLarge)),
+        Row(children: [Expanded(child: Text(version == null ? 'Chưa có lịch.' : 'Phiên bản ${version['versionNo']}${_editable ? ' (bản nháp)' : version['current'] == true || version['status'] == 'PUBLISHED' ? ' (đang áp dụng)' : ''}', style: Theme.of(context).textTheme.titleLarge)),
           if (version != null) StatusBadge(labelOf(_versionStatus, version['status']), tone: version['status'] == 'PUBLISHED' ? BadgeTone.success : version['status'] == 'VALIDATED' ? BadgeTone.info : BadgeTone.warning)]),
         const SizedBox(height: Space.md),
         Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-          if (_versions.every((v) => v['status'] != 'DRAFT' && v['status'] != 'VALIDATED')) FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post(_base, data: {'reason': _versions.isEmpty ? 'Lịch đầu tiên' : 'Đổi lịch'}); }, 'Đã tạo bản nháp.'), child: Text(_versions.isEmpty ? 'Tạo bản nháp' : 'Tạo bản nháp để đổi lịch')),
-          if (_editable) OutlinedButton(onPressed: busy ? null : () => _act(() async { final r = (await auth.dio.post('$_base/$_versionId/auto', data: {})).data as Map; notice = 'Đã xếp ${r['assigned']} trận, còn ${(r['unassigned'] as List).length} trận chưa xếp được.'; }, 'Đã xếp tự động.'), child: const Text('Xếp tự động (cơ bản)')),
+          if (_versions.every((v) => v['status'] != 'DRAFT' && v['status'] != 'VALIDATED'))
+            _versions.isEmpty
+              ? FilledButton.icon(onPressed: busy ? null : _createSchedule, icon: const Icon(Icons.calendar_month_outlined), label: const Text('Tạo lịch thi đấu'))
+              : FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post(_base, data: {'reason': 'Đổi lịch'}); }, 'Đã tạo bản nháp.'), child: const Text('Tạo bản nháp để đổi lịch')),
+          if (_editable) OutlinedButton(onPressed: busy ? null : () => _act(() async { final r = (await auth.dio.post('$_base/$_versionId/auto', data: {})).data as Map; _dynNotice = 'Đã xếp ${r['assigned']} trận, còn ${(r['unassigned'] as List).length} trận chưa xếp được${(r['unassigned'] as List).isEmpty ? '' : ' (hiện ở đầu danh sách với dòng "Chưa xếp giờ, sân, trọng tài")'}.'; }, 'Đã xếp tự động.'), child: const Text('Xếp tự động (cơ bản)')),
           if (_editable) FilledButton.tonalIcon(onPressed: busy ? null : _optimize, icon: const Icon(Icons.auto_awesome), label: const Text('Tối ưu lịch')),
           if (_editable) OutlinedButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('$_base/$_versionId/validate'); }, 'Đã kiểm tra lịch.'), child: const Text('Kiểm tra')),
-          if (_editable) FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('$_base/$_versionId/publish', data: {'reason': _reason.text.trim()}); }, 'Đã công bố lịch.'), child: const Text('Công bố')),
-          if (_editable) TextButton(onPressed: busy ? null : () => _act(() async { await auth.dio.delete('$_base/$_versionId'); }, 'Đã hủy bản nháp.'), child: const Text('Hủy bản nháp')),
+          if (_editable) FilledButton(onPressed: busy ? null : () async {
+            if (!await confirmAction(context, 'Công bố lịch?', detail: 'Lịch này thay lịch đang áp dụng. Hai đội, trọng tài và người theo dõi sẽ nhận thông báo.', action: 'Công bố') || !mounted) return;
+            await _act(() async { await auth.dio.post('$_base/$_versionId/publish', data: {'reason': _reason.text.trim()}); _viewPublished = false; }, 'Đã công bố lịch.');
+          }, child: const Text('Công bố')),
+          if (_editable) TextButton(onPressed: busy ? null : () async {
+            if (!await confirmAction(context, 'Hủy bản nháp?', detail: 'Mọi phân công trong bản nháp sẽ mất. Lịch đang áp dụng giữ nguyên.', action: 'Hủy bản nháp', danger: true) || !mounted) return;
+            await _act(() async { await auth.dio.delete('$_base/$_versionId'); _viewPublished = false; }, 'Đã hủy bản nháp.');
+          }, child: const Text('Hủy bản nháp')),
         ]),
         if (_editable) ...[const SizedBox(height: Space.md), TextField(controller: _reason, decoration: const InputDecoration(labelText: 'Lý do công bố/đổi lịch (ghi nhật ký)'))],
+        if (_versions.every((v) => v['status'] != 'PUBLISHED')) Padding(
+          padding: const EdgeInsets.only(top: Space.xs),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => context.go('/manage/${widget.seasonId}/draws'),
+              child: Text(_seasonFormat == 'LEAGUE' ? 'Xem cặp đấu (nâng cao)' : 'Tùy chỉnh chia bảng, hạt giống (nâng cao)'),
+            ),
+          ),
+        ),
         ]))),
         if (_job != null) Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Tối ưu lịch: ${jobStatusLabel(_job!['status'] as String)}', style: Theme.of(context).textTheme.titleSmall),
@@ -281,7 +341,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
             ]),
           ],
           Text(_job!['usable'] == true ? 'Chỉ là đề xuất: lịch hiện tại giữ nguyên cho đến khi bạn chấp nhận phương án.' : 'Không có phương án dùng được; lịch hiện tại giữ nguyên.'),
-          if (_job!['usable'] == true) FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('seasons/${widget.seasonId}/optimization/${_job!['jobId']}/accept', data: {'reason': 'BTC chấp nhận phương án tối ưu'}); _job = null; }, 'Đã đưa phương án vào bản nháp. Hãy bấm Kiểm tra rồi Công bố.'), child: const Text('Chấp nhận phương án')),
+          if (_job!['usable'] == true) FilledButton(onPressed: busy ? null : () => _act(() async { await auth.dio.post('seasons/${widget.seasonId}/optimization/${_job!['jobId']}/accept', data: {'reason': 'BTC chấp nhận phương án tối ưu'}).catchError((Object e) { if (e is DioException && (e.response?.data as Map?)?['code'] == 'STALE_OPTIMIZATION') _job = null; throw e; }); _job = null; }, 'Đã đưa phương án vào bản nháp. Hãy bấm Kiểm tra rồi Công bố.'), child: const Text('Chấp nhận phương án')),
         ]))),
         if (_violations.isNotEmpty) ...[
           const SizedBox(height: 8), Text('Cảnh báo/vi phạm (${_violations.length})', style: Theme.of(context).textTheme.titleSmall),

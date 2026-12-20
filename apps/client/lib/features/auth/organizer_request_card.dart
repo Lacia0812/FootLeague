@@ -71,7 +71,7 @@ class _OrganizerRequestCardState extends ConsumerState<OrganizerRequestCard> {
         ])),
       ]),
       if (_busy) const Padding(padding: EdgeInsets.only(top: Space.sm), child: LinearProgressIndicator()),
-      if (_notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(_notice!))),
+      if (_notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(_notice!))),
       if (latest != null) ...[
         const SizedBox(height: Space.md),
         Wrap(spacing: Space.sm, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [

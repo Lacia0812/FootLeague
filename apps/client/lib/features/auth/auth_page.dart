@@ -279,10 +279,19 @@ class _AuthPageState extends ConsumerState<AuthPage> {
   );
 }
 
+/// Shown when the password was right but an admin has locked the account.
+String lockedAccountMessage(Object? lockedUntil) {
+  final until = lockedUntil is String ? DateTime.tryParse(lockedUntil)?.toLocal() : null;
+  String two(int n) => n.toString().padLeft(2, '0');
+  final when = until == null ? 'vĩnh viễn' : 'đến ${two(until.hour)}:${two(until.minute)} ngày ${two(until.day)}/${two(until.month)}/${until.year}';
+  return 'Tài khoản của bạn đã bị khóa $when. Vui lòng liên hệ quản trị viên nếu cần hỗ trợ.';
+}
+
 String authErrorMessage(DioException error) {
   final data = error.response?.data;
   final code = data is Map ? data['code'] : null;
   return switch (code) {
+    'ACCOUNT_LOCKED' => lockedAccountMessage(data is Map ? data['lockedUntil'] : null),
     'UNAUTHENTICATED' => 'Email hoặc mật khẩu không hợp lệ, tài khoản chưa xác thực hoặc phiên đã hết hạn. Nếu từng vào bằng Google, hãy bấm nút Google.',
     'GOOGLE_TOKEN_INVALID' => 'Google chưa xác nhận được lần đăng nhập này. Vui lòng bấm lại nút Google.',
     'GOOGLE_EMAIL_UNSUPPORTED' => 'Hãy chọn tài khoản có địa chỉ Gmail, hoặc đăng ký bằng email và mật khẩu.',

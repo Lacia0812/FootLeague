@@ -301,12 +301,15 @@ export class SeasonsService {
   }
 
   async lockRules(identity: Identity, id: string, input: unknown, requestId: string) {
-    uuid(id); const b = object(input, ['reason']); const reason = string(b.reason, 'reason', 5, 500).trim();
+    uuid(id); const b = object(input, ['reason', 'expectedVersionNo']); const reason = string(b.reason, 'reason', 5, 500).trim();
+    if (b.expectedVersionNo !== undefined && !Number.isSafeInteger(b.expectedVersionNo)) throw invalid('expectedVersionNo', 'Positive integer');
     await this.permissions.authorize(identity, 'SEASON', id, 'ORGANIZER');
     return this.store.transaction(async c => {
       const season = (await c.query('SELECT format FROM seasons WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!season) throw notFound();
       const before = await this.latestRules(c, id);
+      // P22.46: optional guard so the organizer locks exactly the version on screen.
+      if (b.expectedVersionNo !== undefined && before.version_no !== b.expectedVersionNo) throw conflict('VERSION_CONFLICT', 'Rules changed; reload before locking');
       const row = await this.lock(c, id, season.format);
       if (!before.locked_at) await this.permissions.audit(c, identity.userId, 'RULES_LOCKED', 'season', id, { versionNo: before.version_no, locked: false }, { versionNo: row.version_no, locked: true }, reason, requestId);
       return this.rulesView(row);

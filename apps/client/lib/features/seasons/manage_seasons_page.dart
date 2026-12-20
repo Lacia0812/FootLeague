@@ -25,10 +25,57 @@ String apiMessage(DioException error) {
       final what = switch (clash[1]) { 'PITCH' => 'sân ${clash[5]}', 'TEAM' => 'đội', _ => 'trọng tài' };
       return 'Không công bố được: trận ${clash[6]} trùng $who ở $what lúc ${rangeLabel('${clash[3]}', '${clash[4]}')}. Lịch đang áp dụng giữ nguyên.';
     }
-    final fields = data['fields'];
-    if (fields is Map && fields.isNotEmpty) return fields.entries.map((e) => '${e.key}: ${(e.value as List).join(', ')}').join('\n');
+    // P22.46: the API sends field details as `fieldErrors` (not `fields`); shown in Vietnamese, after the code's own sentence.
+    final fieldText = fieldErrorsText(data['fieldErrors']);
+    if (data['code'] == 'INVALID_RULES') return 'Điều lệ chưa hợp lệ với thể thức đã chọn${fieldText.isEmpty ? '.' : ':\n$fieldText'}';
+    if (fieldText.isNotEmpty && const {'INVALID_INPUT', 'VALIDATION_FAILED', 'REQUEST_REJECTED', null}.contains(data['code'])) return 'Hãy kiểm tra lại:\n$fieldText';
     return switch (data['code']) {
-      'SEASON_SUSPENDED' => 'Giải đang bị Quản trị viên treo: tạm thời không thể thao tác. Liên hệ quản trị để biết lý do.',
+      'CSRF_REJECTED' => 'Phiên xác thực không còn hợp lệ. Vui lòng đăng nhập lại.',
+      'INVALID_IMAGE' => 'Ảnh không đúng định dạng hoặc quá kích thước cho phép.',
+      'USER_NOT_ACTIVE' => 'Tài khoản này hiện không hoạt động.',
+      'MANAGED_TEAM_LIMIT' => 'Bạn chỉ có thể quản lý tối đa 20 đội.',
+      'TEAM_PLAYER_LIMIT' => 'Mỗi đội chỉ có thể có tối đa 60 cầu thủ.',
+      'SELF_REVIEW_FORBIDDEN' => 'Bạn không thể tự duyệt hồ sơ của đội mình quản lý.',
+      'NOT_LINKED' => 'Cầu thủ chưa liên kết với tài khoản nào.',
+      'ALREADY_APPROVED' => 'Đội đã được duyệt vào mùa giải. Hãy tải lại danh sách.',
+      'SEASON_STARTED' => 'Mùa giải đã bắt đầu, không thể đổi ngày khai mạc hoặc hạn đăng ký.',
+      'INVALID_SEEDING' => 'Danh sách hạt giống phải có mỗi đội đúng một lần.',
+      'NO_BYE_IMPOSSIBLE' => 'Không đủ đội để chia cặp mà không có đội được miễn thi đấu vòng đầu.',
+      'REFEREE_IN_OTHER_ORGANIZATION' => 'Trọng tài này đang thuộc đơn vị tổ chức khác.',
+      'MATCH_NOT_SCHEDULED' => 'Trận không còn ở trạng thái chờ thi đấu.',
+      'SCHEDULE_NOT_EDITABLE' => 'Phiên bản lịch này không còn cho phép chỉnh sửa. Hãy tải lại.',
+      'ALREADY_PUBLISHED' => 'Lịch đã được công bố. Hãy tải lại.',
+      'NOT_PUBLISHED' => 'Chưa có lịch chính thức để thực hiện thao tác này.',
+      'MATCH_NOT_MOVABLE' => 'Trạng thái hiện tại của trận không cho phép dời lịch.',
+      'OPTIMIZATION_RUNNING' => 'Đang có một lần tối ưu lịch chạy. Vui lòng chờ hoàn tất.',
+      'NO_USABLE_CANDIDATE' => 'Chưa có phương án hợp lệ để áp dụng.',
+      'STALE_OPTIMIZATION' => 'Dữ liệu lịch đã thay đổi nên phương án này hết hiệu lực. Hãy chạy tối ưu lại.',
+      'TEAMS_NOT_DECIDED' => 'Chưa xác định đủ hai đội của trận này.',
+      'MATCH_STARTED' => 'Trận đã bắt đầu, không thể cập nhật nữa.',
+      'MATCH_CLOSED' => 'Trận đã đóng, không thể ghi thêm sự kiện.',
+      'PLAYER_NOT_IN_LINEUP' => 'Cầu thủ không có trong đội hình trận này.',
+      'EVENT_VOIDED' => 'Sự kiện này đã được hủy trước đó.',
+      'INVALID_MINUTE' => 'Phút thi đấu không hợp lệ.',
+      'ASSIST_INVALID' => 'Cầu thủ kiến tạo không hợp lệ (phải cùng đội và khác người ghi bàn).',
+      'SUBSTITUTE_REQUIRED' => 'Hãy chọn cầu thủ vào sân.',
+      'WRONG_KICKING_TEAM' => 'Chưa đến lượt sút của đội này.',
+      'KICKER_NOT_ELIGIBLE' => 'Cầu thủ này không đủ điều kiện sút luân lưu.',
+      'KICKER_ALREADY_TOOK' => 'Cầu thủ đã sút trong vòng này.',
+      'SHOOTOUT_DECIDED' => 'Loạt luân lưu đã có đội thắng.',
+      'MATCH_NOT_FINISHED' => 'Trận chưa kết thúc nên chưa thể gửi biên bản.',
+      'REPORT_SUPERSEDED' => 'Biên bản đã được thay bằng bản mới. Hãy tải lại trận đấu.',
+      'STALE_DECISION' => 'Quyết định kỷ luật vừa được người khác cập nhật. Hãy tải lại.',
+      'STALE_APPEAL' => 'Khiếu nại vừa thay đổi. Hãy tải lại trước khi xử lý.',
+      'MATCH_SLOT_UNAVAILABLE' => 'Không thể mở lại trận vì khung giờ cũ đã có lịch khác. Hãy dời lịch hoặc giải phóng khung giờ trước.',
+      'NO_PITCHES' => 'Cần ít nhất một sân con đang hoạt động. Hãy thêm sân con trước.',
+      'USER_NOT_FOUND' => 'Không tìm thấy tài khoản đang hoạt động với email này. Hãy kiểm tra lại email.',
+      'ALREADY_OWNER' => 'Tài khoản này đã là người quản lý sân này.',
+      'DEVICE_LIMIT' => 'Đã đạt giới hạn số thiết bị nhận thông báo. Hãy đăng xuất bớt thiết bị cũ ở Trang cá nhân.',
+      'IDEMPOTENCY_CONFLICT' => 'Yêu cầu trùng mã nhưng khác nội dung. Hãy gửi lại.',
+      'ASSISTANT_BUSY' => 'Câu hỏi trước đang được xử lý. Vui lòng chờ.',
+      'APPEAL_WINDOW_CLOSED' || 'APPEAL_DEADLINE_PASSED' => 'Đã quá hạn gửi khiếu nại.',
+      'ALREADY_APPEALED' => 'Quyết định này đã có khiếu nại.',
+      'SEASON_SUSPENDED' => 'Mùa giải đang bị Quản trị viên treo: tạm thời không thể thao tác. Liên hệ quản trị để biết lý do.',
       'FORMAT_LOCKED' => 'Thể thức đã bị khóa, không thể đổi.',
       'RULES_LOCKED' => 'Điều lệ đã khóa, không thể sửa.',
       'VERSION_CONFLICT' => 'Dữ liệu đã thay đổi. Hãy tải lại trước khi lưu.',
@@ -53,8 +100,9 @@ String apiMessage(DioException error) {
       'SEASON_FULL' => 'Mùa giải đã đủ số đội.',
       'INVALID_STATE' => 'Trạng thái hiện tại không cho phép thao tác này.',
       'PENDING_REGISTRATIONS' => 'Còn hồ sơ đã nộp chưa được quyết định.',
-      'ROSTERS_NOT_LOCKED' => 'Cần chốt đăng ký (khóa danh sách) trước khi sinh lịch.',
-      'RULES_NOT_LOCKED' => 'Cần khóa điều lệ trước khi sinh lịch.',
+      'ROSTERS_NOT_LOCKED' => 'Cần chốt danh sách đội trước khi tạo lịch.',
+      'SEASON_NOT_READY' => 'Cần chốt danh sách đội trước khi tạo lịch.',
+      'RULES_NOT_LOCKED' => 'Cần khóa điều lệ trước khi tạo lịch.',
       'FIXTURES_IN_USE' => 'Lịch đã có trận được xếp hoặc đã diễn ra nên không sinh lại được.',
       'TEAM_COUNT_OUT_OF_RANGE' => 'Số đội đã duyệt nằm ngoài khoảng điều lệ cho phép.',
       'FORMAT_NOT_IMPLEMENTED' => 'Thể thức này sẽ được hỗ trợ ở giai đoạn sau.',
@@ -112,17 +160,43 @@ String apiMessage(DioException error) {
       'REQUEST_NOT_PENDING' => 'Yêu cầu này đã được xử lý.',
       'DATE_PASSED' => 'Ngày đề xuất đã qua.',
       'TOO_MANY_OPEN_INVITATIONS' => 'Mỗi đội chỉ có tối đa 5 lời mời đang mở.',
-      'EMAIL_NOT_VERIFIED' => 'Cần tài khoản đã xác thực email để bỏ phiếu.',
-      'ALREADY_VOTED' => 'Bạn đã bỏ phiếu trong cuộc này; phiếu không thể đổi.',
+      'EMAIL_NOT_VERIFIED' => 'Cần tài khoản đã xác thực email để bình chọn.',
+      'ALREADY_VOTED' => 'Bạn đã bình chọn trong cuộc này; lựa chọn không thể đổi.',
       'POLL_CLOSED' => 'Bình chọn đã đóng hoặc hết hạn.',
       'POLL_CANCELLED' => 'Bình chọn đã bị hủy.',
-      'SELF_VOTE' => 'Không thể bỏ phiếu cho chính mình.',
+      'SELF_VOTE' => 'Không thể bình chọn cho chính mình.',
       'INELIGIBLE_CANDIDATE' => 'Ứng viên không hợp lệ cho mùa giải/cuộc bình chọn này.',
       'IDEMPOTENCY_KEY_REUSED' => 'Yêu cầu trùng khóa nhưng khác nội dung.',
       _ => authErrorMessage(error),
     };
   }
   return authErrorMessage(error);
+}
+
+const _fieldNames = {
+  'name': 'Tên', 'email': 'Email', 'password': 'Mật khẩu', 'displayName': 'Tên hiển thị', 'reason': 'Lý do', 'note': 'Ghi chú', 'phone': 'Số điện thoại',
+  'startAt': 'Ngày khai mạc', 'endAt': 'Ngày kết thúc', 'registrationDeadline': 'Hạn đăng ký', 'slug': 'Đường dẫn', 'format': 'Thể thức', 'shirtNumber': 'Số áo',
+  'birthDate': 'Ngày sinh', 'position': 'Vị trí', 'minute': 'Phút', 'addedMinute': 'Phút bù giờ', 'items': 'Danh sách cầu thủ', 'expectedVersion': 'Phiên bản',
+  'orgName': 'Tên đơn vị', 'message': 'Nội dung', 'title': 'Tiêu đề', 'body': 'Nội dung', 'price': 'Giá', 'amount': 'Số tiền', 'startsAt': 'Giờ bắt đầu', 'endsAt': 'Giờ kết thúc',
+  'matches': 'Số trận', 'q': 'Từ khóa', 'page': 'Trang', 'status': 'Trạng thái', 'type': 'Loại', 'kind': 'Loại', 'mode': 'Chế độ', 'pitchId': 'Sân con', 'venueId': 'Sân',
+};
+String _fieldMessage(Object? m) {
+  final t = '$m'.trim(); if (RegExp(r'[À-ỹ]').hasMatch(t)) return t; // already Vietnamese
+  final range = RegExp(r'^(\d+)\.\.(\d+)( characters)?$').firstMatch(t);
+  if (range != null) return range[3] != null ? 'từ ${range[1]} đến ${range[2]} ký tự' : 'trong khoảng ${range[1]}–${range[2]}';
+  return switch (t.toLowerCase()) {
+    'required' => 'bắt buộc nhập', 'positive integer' => 'phải là số nguyên dương', 'boolean required' => 'phải là có/không', 'invalid identifier' => 'mã không hợp lệ',
+    'already exists' || 'taken' => 'đã tồn tại', 'too long' => 'quá dài', 'too short' => 'quá ngắn', _ => 'không hợp lệ',
+  };
+}
+/// `fieldErrors` from the API ({field: [messages]}) as Vietnamese lines: "Tên: từ 3 đến 120 ký tự".
+String fieldErrorsText(Object? fieldErrors) {
+  if (fieldErrors is! Map || fieldErrors.isEmpty) return '';
+  return fieldErrors.entries.where((e) => e.key != 'conflict').map((e) {
+    final key = '${e.key}'; final label = _fieldNames[key.split('.').last] ?? (key.contains('.') || key.contains('[') ? 'Mục $key' : key);
+    final msgs = e.value is List ? (e.value as List).map(_fieldMessage).toSet().join(', ') : _fieldMessage(e.value);
+    return '$label: $msgs';
+  }).join('\n');
 }
 
 /// W04 (organizer): list managed seasons and create competition/season. Server decides all permissions.
@@ -371,8 +445,7 @@ class _ManageSeasonPageState extends ConsumerState<ManageSeasonPage> {
           const SectionHeader('Điều hành mùa giải'),
           CardGrid(minTileWidth: 360, children: [
             ShortcutTile(icon: Icons.assignment_ind_outlined, title: 'Hồ sơ đăng ký', description: 'Duyệt đội và danh sách cầu thủ', onTap: () => context.go('/manage/${widget.id}/registrations')),
-            ShortcutTile(icon: Icons.shuffle, title: 'Chia cặp đấu', description: 'Bốc thăm, xem trước rồi sinh lịch dự thảo', onTap: () => context.go('/manage/${widget.id}/draws')),
-            ShortcutTile(icon: Icons.calendar_month_outlined, title: 'Lịch thi đấu', description: 'Xếp sân, giờ, trọng tài; có xếp tự động', onTap: () => context.go('/manage/${widget.id}/schedule')),
+            ShortcutTile(icon: Icons.calendar_month_outlined, title: 'Lịch thi đấu', description: 'Tạo lịch tự động, xếp sân, giờ, trọng tài rồi công bố', onTap: () => context.go('/manage/${widget.id}/schedule')),
             ShortcutTile(icon: Icons.fact_check_outlined, title: 'Duyệt kết quả', description: 'Biên bản, kỷ luật, khiếu nại', onTap: () => context.go('/manage/${widget.id}/results')),
             ShortcutTile(icon: Icons.newspaper_outlined, title: 'Tin tức, điều lệ, tài trợ', description: 'Bài viết, giải thưởng, nhà tài trợ', onTap: () => context.go('/manage/${widget.id}/content')),
             if (flags.community && !viewOnly) ShortcutTile(icon: Icons.how_to_vote_outlined, title: 'Tạo bình chọn giải thưởng', onTap: () => context.go('/manage/${widget.id}/polls/new')),
@@ -403,8 +476,11 @@ class _ManageSeasonPageState extends ConsumerState<ManageSeasonPage> {
                 });
               }, child: const Text('Lưu điều lệ')),
               OutlinedButton.icon(onPressed: _busy || locked ? null : () async {
-                final why = await _why('Khóa điều lệ?', detail: 'Sau khi khóa, quy tắc cốt lõi không sửa được bằng cách thông thường.', action: 'Khóa');
-                if (why != null) await _post('rules/lock', {'reason': why}, 'Đã khóa điều lệ.');
+                // P22.46: the API locks the latest SAVED version; never lock while the editor holds unsaved changes.
+                final saved = const JsonEncoder.withIndent('  ').convert(s['rules']['rules']);
+                if (_rules.text.trim() != saved.trim()) { setState(() => _notice = 'Điều lệ đang có thay đổi chưa lưu. Hãy bấm "Lưu điều lệ" (hoặc tải lại trang để bỏ thay đổi) trước khi khóa.'); return; }
+                final why = await _why('Khóa điều lệ phiên bản ${s['rules']['versionNo']}?', detail: 'Sau khi khóa, quy tắc cốt lõi không sửa được bằng cách thông thường.', action: 'Khóa');
+                if (why != null) await _post('rules/lock', {'reason': why, 'expectedVersionNo': s['rules']['versionNo']}, 'Đã khóa điều lệ.');
               }, icon: const Icon(Icons.lock_outline), label: const Text('Khóa điều lệ')),
             ]),
           ]))),

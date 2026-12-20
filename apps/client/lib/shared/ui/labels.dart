@@ -15,7 +15,7 @@ const roleLabels = {
   'SPECTATOR': 'Khán giả', 'ORGANIZER': 'Ban tổ chức', 'TEAM_MANAGER': 'Quản lý đội', 'REFEREE': 'Trọng tài', 'SYSTEM_ADMIN': 'Quản trị hệ thống',
   'ADMIN': 'Quản trị', 'VENUE_MANAGER': 'Quản lý sân', 'VENUE_OWNER': 'Chủ sân', 'VENUE_STAFF': 'Nhân viên sân',
 };
-const scopeLabels = {'SYSTEM': 'Toàn hệ thống', 'ORGANIZATION': 'Tổ chức', 'COMPETITION': 'Giải đấu', 'SEASON': 'Mùa giải', 'TEAM': 'Đội', 'MATCH': 'Trận đấu', 'VENUE': 'Sân'};
+const scopeLabels = {'SYSTEM': 'Toàn hệ thống', 'ORGANIZATION': 'Tổ chức', 'COMPETITION': 'Giải đấu', 'SEASON': 'Mùa giải', 'TEAM': 'Đội', 'MATCH': 'Trận đấu', 'VENUE': 'Sân', 'REFEREE_TEAM': 'Tổ trọng tài'};
 
 String labelOf(Map<String, String> map, Object? code) => code == null ? '' : map['$code'] ?? '$code';
 
@@ -39,3 +39,9 @@ String dayRange(Object? from, Object? to) => [dayLabel(from), dayLabel(to)].wher
 
 /// SRS 3.2: shown on every result confirmed under the admin's one-person approval exception.
 const singleApproverLabel = 'Được duyệt theo cơ chế một người';
+
+/// Date-only value "2000-03-15" → "15/03/2000" without any time-zone shift (birth dates are calendar days).
+String ymdLabel(Object? ymd) {
+  final m = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch('${ymd ?? ''}');
+  return m == null ? '${ymd ?? ''}' : '${m[3]}/${m[2]}/${m[1]}';
+}

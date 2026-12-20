@@ -77,7 +77,7 @@ class _MySchedulePageState extends ConsumerState<MySchedulePage> with ApiPage {
       appBar: PageBar(maxWidth: 800, title: const Text('Lịch của tôi')),
       body: PageBody(maxWidth: 800, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
-        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text(notice!)),
+        if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: NoticeBanner(notice!)),
         Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('Trận bạn điều hành (trọng tài), trận sắp tới của đội bạn quản lý và của giải/đội bạn theo dõi.', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
         if (!busy && _rows.isEmpty) Card(child: EmptyState(keeper: true, icon: Icons.event_available_outlined, message: 'Chưa có trận nào. Theo dõi một giải hoặc đội ở mục Khám phá để thấy lịch thi đấu tại đây.', action: FilledButton.tonalIcon(onPressed: () => context.go('/seasons'), icon: const Icon(Icons.explore_outlined), label: const Text('Khám phá giải đấu')))),
         for (final day in days.entries) DayCard(title: day.key, count: day.value.length, children: [for (final m in day.value) _row(m)]),

@@ -72,7 +72,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
         final main = user == null ? const <Widget>[] : _main(context, all, flags); final side = user == null ? const <Widget>[] : _side(context, roles);
         return PageBody(maxWidth: _maxWidth, padTop: false, hero: _hero(context, auth, roles, box.maxWidth), children: [
           SizedBox(height: 4, child: _busy ? const LinearProgressIndicator() : null),
-          if (_notice != null) user == null ? ErrorState(message: _notice!, onRetry: _load) : Padding(padding: const EdgeInsets.only(top: Space.md), child: Semantics(liveRegion: true, child: Text(_notice!))),
+          if (_notice != null) user == null ? ErrorState(message: _notice!, onRetry: _load) : Padding(padding: const EdgeInsets.only(top: Space.md), child: Semantics(liveRegion: true, child: NoticeBanner(_notice!))),
           if (wide && user != null) Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: main)), const SizedBox(width: Space.xl),
             SizedBox(width: 350, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: side)),
@@ -226,17 +226,21 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       const SectionHeader('Vai trò và phạm vi'),
       _rows([for (final role in roles) ListTile(
         leading: Icon(_roleIcon(role['role']), color: c.primary), title: Text(labelOf(roleLabels, role['role'])),
-        subtitle: Text([labelOf(scopeLabels, role['scope_type']), ?_scopes[_scopeId(role)]].join(' · ')))]),
+        subtitle: Text([labelOf(scopeLabels, role['scope_type']), ?(role['scope_name'] as String? ?? _scopes[_scopeId(role)])].join(' · ')))]),
       const SectionHeader('Thiết bị đang đăng nhập'),
       _rows([
         for (final session in devices) ListTile(
           leading: Icon(session['platform'] == 'WEB' ? Icons.language : Icons.smartphone), title: Text('${session['deviceLabel']}', maxLines: 1, overflow: TextOverflow.ellipsis), subtitle: Text(session['platform'] == 'WEB' ? 'Trình duyệt' : 'Ứng dụng'),
-          trailing: session['current'] == true ? const StatusBadge('Hiện tại', tone: BadgeTone.success) : TextButton(onPressed: _busy ? null : () => _run(() async {
-            await auth.dio.delete('me/sessions/${session['id']}');
-            _sessions = (await auth.dio.get('me/sessions')).data as List;
-          }), child: const Text('Thu hồi'))),
+          trailing: session['current'] == true ? const StatusBadge('Hiện tại', tone: BadgeTone.success) : TextButton(onPressed: _busy ? null : () async {
+            if (!await confirmAction(context, 'Thu hồi thiết bị này?', detail: '${session['deviceLabel']} sẽ bị đăng xuất ngay.', action: 'Thu hồi', danger: true) || !mounted) return;
+            await _run(() async {
+              await auth.dio.delete('me/sessions/${session['id']}');
+              _sessions = (await auth.dio.get('me/sessions')).data as List;
+            });
+            if (context.mounted) showDone(context, 'Đã thu hồi thiết bị.');
+          }, child: const Text('Thu hồi'))),
         if (_sessions.length > devices.length) TextButton(onPressed: () => setState(() => _allSessions = true), child: Text('Xem thêm ${_sessions.length - devices.length} thiết bị')),
-        TextButton.icon(style: TextButton.styleFrom(foregroundColor: c.error, minimumSize: const Size.fromHeight(52), shape: const RoundedRectangleBorder()), onPressed: _busy ? null : () => _logout(all: true), icon: const Icon(Icons.devices_other), label: const Text('Đăng xuất tất cả thiết bị')),
+        TextButton.icon(style: TextButton.styleFrom(foregroundColor: c.error, minimumSize: const Size.fromHeight(52), shape: const RoundedRectangleBorder()), onPressed: _busy ? null : () async { if (await confirmAction(context, 'Đăng xuất tất cả thiết bị?', detail: 'Mọi thiết bị, kể cả thiết bị này, sẽ phải đăng nhập lại.', action: 'Đăng xuất tất cả', danger: true) && mounted) await _logout(all: true); }, icon: const Icon(Icons.devices_other), label: const Text('Đăng xuất tất cả thiết bị')),
       ]),
     ];
   }

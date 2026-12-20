@@ -26,12 +26,18 @@ class AuthRepository extends ChangeNotifier {
       if (error.response?.statusCode == 401 && !request.path.startsWith('auth/') && request.extra['retried'] != true) {
         try {
           await refresh();
-          request.extra['retried'] = true;
-          request.headers['Authorization'] = 'Bearer $_access';
-          return handler.resolve(await dio.fetch(request));
         } catch (e) {
-          // Only a refused session signs the user out; offline, 429 or 5xx keep the tokens for a later retry (review 12/12/2026).
+          // Only a refused refresh signs the user out; offline, 429 or 5xx keep the tokens for a later retry (review 12/12/2026).
           if (sessionRejected(e)) await _clear();
+          return handler.next(error);
+        }
+        // P22.46: the retried request's own failure (e.g. a business 403) goes to the page as is and never ends the session.
+        request.extra['retried'] = true;
+        request.headers['Authorization'] = 'Bearer $_access';
+        try {
+          return handler.resolve(await dio.fetch(request));
+        } on DioException catch (e) {
+          return handler.next(e);
         }
       }
       handler.next(error);

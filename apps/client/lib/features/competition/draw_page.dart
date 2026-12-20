@@ -53,7 +53,7 @@ class _DrawPageState extends ConsumerState<DrawPage> with ApiPage {
     final plan = _plan;
     final rounds = (plan?['rounds_detail'] as List?)?.cast<Map>() ?? const [];
     return Scaffold(
-      appBar: PageBar(maxWidth: 900, title: const Text('Chia cặp đấu'), leading: BackButton(onPressed: () => context.go('/manage/${widget.seasonId}'))),
+      appBar: PageBar(maxWidth: 900, title: const Text('Chia bảng và cặp đấu (nâng cao)'), leading: BackButton(onPressed: () => context.go('/manage/${widget.seasonId}/schedule'))),
       body: PageBody(maxWidth: 900, padTop: false, children: [
         if (busy) const LinearProgressIndicator(),
         const SizedBox(height: Space.sm),
@@ -85,6 +85,7 @@ class _DrawPageState extends ConsumerState<DrawPage> with ApiPage {
             _plan = result; _saved = true; _fixtures = [];
             notice = result['unchanged'] == true ? 'Lịch dự thảo không đổi (cùng mã bốc thăm và danh sách đội).' : 'Đã sinh lịch dự thảo.';
           }), child: const Text('Sinh lịch dự thảo')),
+          if (_saved) FilledButton.tonalIcon(onPressed: () => context.go('/manage/${widget.seasonId}/schedule'), icon: const Icon(Icons.calendar_month_outlined), label: const Text('Sang xếp lịch')),
         ]),
         if (notice != null) Padding(padding: const EdgeInsets.only(top: 12), child: Semantics(liveRegion: true, child: Text(notice!))),
         ]))),

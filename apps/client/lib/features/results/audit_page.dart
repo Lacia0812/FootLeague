@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../teams/teams_pages.dart' show ApiPage;
 import '../../shared/ui/ui.dart';
-import '../admin/admin_audit_page.dart' show auditReason, auditActionLabels, auditActionIcon;
+import '../admin/admin_audit_page.dart' show auditReason, auditActionLabel, auditActionIcon;
 
 /// W16: append-only audit trail for the season (confirmations, lineup locks, schedule changes). Read-only.
 class AuditPage extends ConsumerStatefulWidget {
@@ -44,12 +44,10 @@ class _AuditPageState extends ConsumerState<AuditPage> with ApiPage {
             IconTile(icon: auditActionIcon(e['action'] as String?), color: AppColors.accentFor('${e['action']}'), size: 40),
             const SizedBox(width: Space.md),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(auditActionLabels[e['action']] ?? '${e['action']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+              Text(auditActionLabel(e['action'] as String?), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
               Text('${e['actor'] ?? 'Hệ thống'} · ${_local(e['at'] as String).$2}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
               if (auditReason(e['reason']) case final String why) Padding(padding: const EdgeInsets.only(top: 2), child: Text('Lý do: $why', style: t.bodyMedium)),
             ])),
-            // On a phone the code would squeeze the text into a narrow column; the Vietnamese name above already says it.
-            if (MediaQuery.sizeOf(context).width >= Breakpoints.compact) Text('${e['action']}', style: t.labelSmall?.copyWith(color: c.onSurfaceVariant.withValues(alpha: .7))),
           ])),
         ]),
       ]),

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../shared/file_io.dart' if (dart.library.js_interop) '../../shared/file_io_web.dart' as file_io;
 import '../seasons/manage_seasons_page.dart' show apiMessage;
-import 'teams_pages.dart' show ApiPage;
+import 'teams_pages.dart' show ApiPage, positionLabels;
 
 /// FR-11: CSV roster import (preview -> commit). The server validates everything; this screen only renders its per-row answer.
 class ImportIssue {
@@ -161,10 +161,10 @@ class _RosterImportViewState extends State<RosterImportView> {
         for (final r in p.rows) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Card(key: Key('import-row-${r.line}'), child: ListTile(
           dense: true,
           leading: Icon(r.valid ? Icons.check_circle_outline : Icons.error_outline, color: r.valid ? AppColors.success : Theme.of(context).colorScheme.error),
-          title: Text('Dòng ${r.line}: ${r.name ?? '—'} • số áo ${r.shirtNo ?? '—'}${r.position != null ? ' • ${r.position}' : ''}${r.birthDate != null ? ' • sinh ${r.birthDate}' : ''}'),
+          title: Text('Dòng ${r.line}: ${r.name ?? '—'} • số áo ${r.shirtNo ?? '—'}${r.position != null ? ' • ${positionLabels[r.position] ?? r.position}' : ''}${r.birthDate != null ? ' • sinh ${ymdLabel(r.birthDate)}' : ''}'),
           subtitle: (r.errors.isEmpty && r.warnings.isEmpty) ? Text(r.action == 'REUSE' ? 'Dùng lại cầu thủ đã có trong đội' : 'Sẽ tạo cầu thủ mới') : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final e in r.errors) Text('Lỗi ${e.code}: ${e.messageVi}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            for (final w in r.warnings) Text('Cảnh báo ${w.code}: ${w.messageVi}', style: TextStyle(color: Theme.of(context).colorScheme.tertiary)),
+            for (final e in r.errors) Text('Lỗi: ${e.messageVi}', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            for (final w in r.warnings) Text('Cảnh báo: ${w.messageVi}', style: TextStyle(color: Theme.of(context).colorScheme.tertiary)),
           ]),
         ))),
         const SizedBox(height: Space.sm),

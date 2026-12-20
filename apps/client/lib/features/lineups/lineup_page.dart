@@ -121,7 +121,11 @@ class _LineupPageState extends ConsumerState<LineupPage> with ApiPage {
           ])),
           Card(child: Column(children: [for (final (i, p) in roster.indexed) ...[if (i > 0) Divider(height: 1, color: c.outlineVariant.withValues(alpha: .5)), _row(p, locked)]])),
           const SizedBox(height: Space.lg),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // P22.46: stacked on phones so neither label is cut.
+          if (MediaQuery.sizeOf(context).width < 560) Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: Space.md, children: [
+            TextField(controller: _formation, enabled: !locked, decoration: const InputDecoration(labelText: 'Sơ đồ (ví dụ 4-4-2)')),
+            if (organizer) TextField(controller: _exception, enabled: !locked, decoration: const InputDecoration(labelText: 'Lý do nộp muộn (chỉ BTC)')),
+          ]) else Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: TextField(controller: _formation, enabled: !locked, decoration: const InputDecoration(labelText: 'Sơ đồ (ví dụ 4-4-2)'))),
             if (organizer) const SizedBox(width: Space.md),
             if (organizer) Expanded(child: TextField(controller: _exception, enabled: !locked, decoration: const InputDecoration(labelText: 'Lý do nộp muộn (chỉ BTC)'))),
@@ -137,7 +141,7 @@ class _LineupPageState extends ConsumerState<LineupPage> with ApiPage {
             FilledButton.icon(onPressed: busy || locked ? null : () => _save(true), icon: const Icon(Icons.send_rounded), label: const Text('Nộp đội hình')),
             OutlinedButton(onPressed: busy || locked ? null : () => _save(false), child: const Text('Lưu nháp')),
             OutlinedButton(onPressed: busy ? null : () => run(() async { final r = (await auth.dio.post('$_path/recheck')).data as Map; _issues = (r['issues'] as List).cast<Map>(); notice = r['ready'] == true ? 'Đội hình đủ điều kiện.' : 'Đội hình chưa đủ điều kiện.'; }), child: const Text('Kiểm tra lại')),
-            if (organizer) TextButton(onPressed: busy || locked ? null : () => run(() async { await auth.dio.post('matches/${widget.matchId}/lineups/lock'); await _load(); notice = 'Đã khóa đội hình hai đội.'; }), child: const Text('Khóa đội hình (BTC)')),
+            if (organizer) TextButton(onPressed: busy || locked ? null : () async { if (await confirmAction(context, 'Khóa đội hình hai đội?', detail: 'Sau khi khóa, hai đội không tự sửa đội hình được nữa.', action: 'Khóa đội hình') && mounted) await run(() async { await auth.dio.post('matches/${widget.matchId}/lineups/lock'); await _load(); notice = 'Đã khóa đội hình hai đội.'; }); }, child: const Text('Khóa đội hình (BTC)')),
           ]),
           const SizedBox(height: Space.lg),
         ],

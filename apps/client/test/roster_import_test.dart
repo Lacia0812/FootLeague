@@ -60,8 +60,8 @@ void main() {
     await tester.tap(find.byKey(const Key('import-preview'))); await tester.pumpAndSettle();
     expect(api.calls, ['preview:${'displayName,shirtNo\nA,1'.length}']);
     expect(find.text('Hợp lệ 2'), findsOneWidget); expect(find.text('Lỗi 1'), findsOneWidget);
-    expect(find.textContaining('Lỗi SHIRT_INVALID: Số áo phải là số nguyên từ 1 đến 99'), findsOneWidget);
-    expect(find.textContaining('Cảnh báo FORMULA_NEUTRALISED'), findsOneWidget);
+    expect(find.textContaining('Lỗi: Số áo phải là số nguyên từ 1 đến 99'), findsOneWidget);
+    expect(find.textContaining('Cảnh báo: Ký tự đầu'), findsOneWidget);
     expect(find.textContaining("'=HYPERLINK"), findsOneWidget); // shown inert, with its neutralising apostrophe
     expect(tester.widget<FilledButton>(find.byKey(const Key('import-commit'))).onPressed, isNull); // ALL_OR_NOTHING + 1 invalid row
     await tester.tap(find.byKey(const Key('import-mode-VALID_ONLY'))); await tester.pump();

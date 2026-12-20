@@ -39,6 +39,17 @@ export class ResultsService {
   }
 
   // ---------- referee: submit report ----------
+  async reportContext(identity: Identity, matchId: string) {
+    uuid(matchId);
+    await this.matches.assertOperator(identity, matchId);
+    const { rows } = await this.store.pool.query(`
+      SELECT CASE WHEN (SELECT status FROM match_reports WHERE match_id=$1 ORDER BY version_no DESC LIMIT 1)='RETURNED'
+        THEN (SELECT reason FROM audit_logs WHERE object_type='match' AND object_id=$1 AND action='MATCH_REPORT_RETURNED' ORDER BY occurred_at DESC LIMIT 1)
+        END AS "returnReason",
+        (SELECT after_data->>'firstTeamId' FROM audit_logs WHERE object_type='match' AND object_id=$1 AND action='SHOOTOUT_STARTED' ORDER BY occurred_at DESC LIMIT 1) AS "firstTeamId"`, [matchId]);
+    return rows[0];
+  }
+
   async submitReport(identity: Identity, matchId: string, input: unknown, requestId: string) {
     uuid(matchId); const b = object(input, ['notes', 'expectedLiveVersion']);
     const notes = b.notes === undefined ? '' : string(b.notes, 'notes', 0, 2000);
@@ -141,7 +152,7 @@ export class ResultsService {
       if (m.actual_started_at || !['DRAFT', 'SCHEDULED', 'POSTPONED'].includes(m.status)) throw conflict('MATCH_STARTED', 'Administrative results apply to matches that have not started');
       if (winner !== homeId && winner !== awayId) throw invalid('winnerSeasonTeamId', 'Not a team of this match');
       const hg = score(b.decisionHome, 'decisionHome', winner === homeId ? 3 : 0); const ag = score(b.decisionAway, 'decisionAway', winner === awayId ? 3 : 0);
-      if ((winner === homeId) !== (hg > ag)) throw invalid('decisionHome', 'The decision score must favour the winner');
+      if (hg === ag || (winner === homeId) !== (hg > ag)) throw invalid('decisionHome', 'The decision score must favour the winner');
       const rep = (await c.query("INSERT INTO match_reports(match_id,version_no,submitted_by,body,event_revision_hash,status) VALUES($1,(SELECT COALESCE(max(version_no),0)+1 FROM match_reports WHERE match_id=$1),$2,$3,'administrative','APPROVED') RETURNING id", [matchId, identity.userId, JSON.stringify({ administrative: true, kind: b.kind, reason, previousStatus: m.status })])).rows[0];
       const rev = await this.nextRevision(c, season);
       const res = await this.insertResult(c, m, rep.id, { regular: { home: 0, away: 0 }, extra: { home: 0, away: 0 }, shootout: null, winnerTeamId: winner, replay: null as unknown as Replay }, 'ADMINISTRATIVE', 'administrative', identity.userId, reason, rev, { home: hg, away: ag });
@@ -171,10 +182,10 @@ export class ResultsService {
       const restored = !administrative ? 'FINISHED' : ['DRAFT', 'SCHEDULED', 'POSTPONED'].includes(confirmed.previous) ? confirmed.previous : 'SCHEDULED';
       const slotFree = restored === 'SCHEDULED' ? await this.restoreReservations(c, matchId, m.season_id) : true;
       if (b.preview === true) return { preview: true, canReopen: !blockedBy.length && slotFree, slotTaken: !slotFree, ...impact };
-      if (!slotFree) throw new AuthError('SLOT_TAKEN', 'The match slot was taken after the administrative result; free or move it before reopening', 409, { matchId: [matchId] });
+      if (!slotFree) throw new AuthError('MATCH_SLOT_UNAVAILABLE', 'The match slot was taken after the administrative result; free or move it before reopening', 409, { matchId: [matchId] });
       if (blockedBy.length) throw new AuthError('BRANCH_STARTED', 'A dependent match has started, has lineups or is confirmed; it must be reverted first', 409, { matches: blockedBy.map(d => d.id) });
       for (const d of dependents) await c.query("UPDATE match_slots SET resolved_team_id=NULL WHERE match_id=$1 AND source_kind IN ('WINNER','LOSER','GROUP_RANK')", [d.id]);
-      if (restored === 'SCHEDULED' && !(await this.restoreReservations(c, matchId, m.season_id, true))) throw new AuthError('SLOT_TAKEN', 'The match slot was taken after the administrative result; free or move it before reopening', 409, { matchId: [matchId] });
+      if (restored === 'SCHEDULED' && !(await this.restoreReservations(c, matchId, m.season_id, true))) throw new AuthError('MATCH_SLOT_UNAVAILABLE', 'The match slot was taken after the administrative result; free or move it before reopening', 409, { matchId: [matchId] });
       await c.query('UPDATE matches SET status=$2,confirmed_revision_id=NULL,live_version=live_version+1 WHERE id=$1', [matchId, restored]);
       // Discipline derived from the old result must be reviewed again (BR-05/BR-18).
       await c.query("UPDATE discipline_decisions SET status='REVIEW_REQUIRED' WHERE source_result_id IN (SELECT id FROM result_revisions WHERE match_id=$1) AND status IN ('PROPOSED','APPROVED')", [matchId]);
@@ -299,12 +310,12 @@ export class ResultsService {
       rr.single_approver,rr.outcome_type,rr.regular_home,rr.regular_away,rr.extra_home,rr.extra_away,rr.shootout_home,rr.shootout_away,rr.decision_home,rr.decision_away
       FROM matches m LEFT JOIN result_revisions rr ON rr.id=m.confirmed_revision_id JOIN match_slots hs ON hs.match_id=m.id AND hs.side='HOME' JOIN match_slots aws ON aws.match_id=m.id AND aws.side='AWAY'
       LEFT JOIN season_teams ht ON ht.id=hs.resolved_team_id LEFT JOIN season_teams at ON at.id=aws.resolved_team_id
-      WHERE m.season_id=$1 AND m.status IN ('LIVE','FINISHED','SUBMITTED','CONFIRMED') ORDER BY m.status,m.round_no,m.id`, [seasonId])).rows;
+      WHERE m.season_id=$1 AND (m.status IN ('LIVE','FINISHED','SUBMITTED','CONFIRMED') OR (m.status IN ('DRAFT','SCHEDULED','POSTPONED') AND m.actual_started_at IS NULL AND hs.resolved_team_id IS NOT NULL AND aws.resolved_team_id IS NOT NULL)) ORDER BY m.status,m.round_no,m.id`, [seasonId])).rows;
     const flag = (await this.store.pool.query('SELECT single_approver_reason FROM seasons WHERE id=$1', [seasonId])).rows[0]?.single_approver_reason ?? null;
     // Confirmed score as the organizer list shows it: goals after extra time, or the decision score of an administrative result.
     const official = (r: Row) => !r.outcome_type ? null : { administrative: r.outcome_type === 'ADMINISTRATIVE', home: r.outcome_type === 'ADMINISTRATIVE' ? r.decision_home : r.regular_home + r.extra_home, away: r.outcome_type === 'ADMINISTRATIVE' ? r.decision_away : r.regular_away + r.extra_away,
       shootout: r.shootout_home === null ? null : { home: r.shootout_home, away: r.shootout_away } };
-    return { singleApprover: { enabled: flag !== null, reason: flag }, matches: rows.map(r => ({ id: r.id, status: r.status, label: r.label, round: r.round_no, liveVersion: r.live_version, home: r.home_name, away: r.away_name, report: r.report, official: official(r), singleApprover: r.single_approver === true })) };
+    return { singleApprover: { enabled: flag !== null, reason: flag }, matches: rows.map(r => ({ id: r.id, status: r.status, label: r.label, round: r.round_no, liveVersion: r.live_version, home: r.home_name, away: r.away_name, homeTeamId: r.home, awayTeamId: r.away, report: r.report, official: official(r), singleApprover: r.single_approver === true })) };
   }
 
   async publicStandings(slug: string) {

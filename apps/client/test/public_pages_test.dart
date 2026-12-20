@@ -143,7 +143,7 @@ void main() {
         'official': status == 'CONFIRMED' ? {'administrative': false, 'home': 7, 'away': 3, 'shootout': null} : null};
       var waiting = true;
       await open(tester, const ResultsPage(seasonId: 's'), scale, (p) => p.endsWith('/results') ? {'singleApprover': {'enabled': false}, 'matches': [for (var i = 0; i < 14; i++) match(i, 'CONFIRMED', i ~/ 2 + 1), if (waiting) match(20, 'SUBMITTED', 8)]}
-        : p.endsWith('/discipline') ? {'decisions': [for (final (i, s) in ['APPROVED', 'PROPOSED'].indexed) {'id': 'd$i', 'status': s, 'reason': 'YELLOW_ACCUMULATION', 'games': 1, 'served': 0, 'version': 1, 'player': 'Cầu thủ $i', 'team': 'Arsenal'}], 'appeals': []} : null);
+        : p.endsWith('/discipline') ? {'organizer': true, 'viewResults': true, 'decisions': [for (final (i, s) in ['APPROVED', 'PROPOSED'].indexed) {'id': 'd$i', 'status': s, 'reason': 'YELLOW_ACCUMULATION', 'games': 1, 'served': 0, 'version': 1, 'player': 'Cầu thủ $i', 'team': 'Arsenal'}], 'appeals': []} : null);
       // Opens on what needs a decision; the reported score includes extra time.
       expect(find.text('Duyệt'), findsOneWidget); expect(find.text('Mở lại'), findsNothing); expect(find.text('2'), findsOneWidget);
       expect(find.textContaining('Tích lũy thẻ vàng'), findsNWidgets(2)); expect(tester.getTopLeft(find.text('Cầu thủ 1 (Arsenal)')).dy, lessThan(tester.getTopLeft(find.text('Cầu thủ 0 (Arsenal)')).dy));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../shared/ui/dialogs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../teams/teams_pages.dart' show ApiPage;
@@ -65,7 +66,7 @@ class _FriendlyPageState extends ConsumerState<FriendlyPage> with ApiPage {
         DropdownButtonFormField<String>(initialValue: team, decoration: const InputDecoration(labelText: 'Đội của bạn'), items: [for (final t in _teams) DropdownMenuItem(value: t['id'] as String, child: Text(t['name'] as String))], onChanged: (v) => set(() { team = v; })),
         const SizedBox(height: 8),
         OutlinedButton(onPressed: () async { final d = await _pick(first, last, first); if (d != null) set(() { date = d; }); }, child: Text(date == null ? 'Chọn ngày đề xuất' : 'Ngày đề xuất: ${dayLabel(ymdOf(date!))}')),
-        TextField(controller: message, maxLength: 300, decoration: const InputDecoration(labelText: 'Lời nhắn (tuỳ chọn)')),
+        TextField(controller: message, maxLength: 300, decoration: const InputDecoration(labelText: 'Lời nhắn (tùy chọn)')),
         TextField(controller: name, decoration: const InputDecoration(labelText: 'Người liên hệ')),
         TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Số điện thoại')),
         CheckboxListTile(contentPadding: EdgeInsets.zero, value: share, onChanged: (v) => set(() { share = v ?? false; }), title: const Text('Cho phép chủ đội xem liên hệ của tôi nếu yêu cầu được chấp nhận')),
@@ -126,19 +127,20 @@ class _FriendlyPageState extends ConsumerState<FriendlyPage> with ApiPage {
         Text('${windowLabel(i)} • ${invitationStatusLabels[i['status']] ?? i['status']}'),
         for (final r in (i['requests'] as List).cast<Map>()) ListTile(dense: true, contentPadding: EdgeInsets.zero,
           title: Text('${(r['team'] as Map)['name']} đề xuất ${dayLabel(r['proposedDate'] as String)}'),
-          subtitle: Text('${requestStatusLabels[r['status']] ?? r['status']}${(r['message'] as String?)?.isNotEmpty == true ? ' • ${r['message']}' : ''}${r['status'] == 'ACCEPTED' ? '\nLiên hệ: ${contactLabel(r['contact'])}' : ''}'),
-          trailing: r['status'] == 'PENDING' && i['status'] == 'OPEN' ? Wrap(spacing: 4, children: [
+          // P22.46: the two buttons go under the text (not in trailing), so the team name is not squeezed on a phone.
+          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${requestStatusLabels[r['status']] ?? r['status']}${(r['message'] as String?)?.isNotEmpty == true ? ' • ${r['message']}' : ''}${r['status'] == 'ACCEPTED' ? '\nLiên hệ: ${contactLabel(r['contact'])}' : ''}'),
+          if (r['status'] == 'PENDING' && i['status'] == 'OPEN') Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(spacing: 8, runSpacing: 4, children: [
             FilledButton(onPressed: busy ? null : () => _accept(i, r), child: const Text('Chấp nhận')),
-            OutlinedButton(onPressed: busy ? null : () => _post0('friendly/invitations/${i['id']}/requests/${r['id']}/decline', 'Đã từ chối yêu cầu.'), child: const Text('Từ chối')),
-          ]) : null),
-        if (i['status'] == 'OPEN') Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : () => _post0('friendly/invitations/${i['id']}/cancel', 'Đã hủy lời mời.'), child: const Text('Hủy lời mời'))),
+            OutlinedButton(onPressed: busy ? null : () async { if (await confirmAction(context, 'Từ chối yêu cầu này?', detail: 'Đội gửi yêu cầu sẽ được thông báo.', action: 'Từ chối', danger: true) && mounted) await _post0('friendly/invitations/${i['id']}/requests/${r['id']}/decline', 'Đã từ chối yêu cầu.'); }, child: const Text('Từ chối')),
+          ]))])),
+        if (i['status'] == 'OPEN') Align(alignment: Alignment.centerRight, child: TextButton(onPressed: busy ? null : () async { if (await confirmAction(context, 'Hủy lời mời giao hữu?', detail: 'Các yêu cầu đang chờ của lời mời này cũng bị đóng.', action: 'Hủy lời mời', danger: true) && mounted) await _post0('friendly/invitations/${i['id']}/cancel', 'Đã hủy lời mời.'); }, child: const Text('Hủy lời mời'))),
       ]))),
       const SizedBox(height: 16), Text('Yêu cầu tôi đã gửi', style: Theme.of(context).textTheme.titleMedium),
       if (requests.isEmpty) const Text('Bạn chưa gửi yêu cầu nào.'),
       for (final r in requests) Card(child: ListTile(
         title: Text('${(r['team'] as Map)['name']} → ${(r['ownerTeam'] as Map)['name']}'),
         subtitle: Text('${dayLabel(r['proposedDate'] as String)} • ${requestStatusLabels[r['status']] ?? r['status']}${r['status'] == 'ACCEPTED' ? '\nLiên hệ chủ đội: ${contactLabel(r['ownerContact'])}' : ''}'), isThreeLine: r['status'] == 'ACCEPTED',
-        trailing: r['status'] == 'PENDING' ? TextButton(onPressed: busy ? null : () => _post0('friendly/requests/${r['id']}/withdraw', 'Đã rút yêu cầu.'), child: const Text('Rút')) : null)),
+        trailing: r['status'] == 'PENDING' ? TextButton(onPressed: busy ? null : () async { if (await confirmAction(context, 'Rút yêu cầu giao hữu?', detail: 'Bạn có thể gửi lại nếu lời mời còn mở.', action: 'Rút yêu cầu') && mounted) await _post0('friendly/requests/${r['id']}/withdraw', 'Đã rút yêu cầu.'); }, child: const Text('Rút')) : null)),
     ]);
   }
 

@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
 import { AuthStore } from './store';
 import { Identity } from './sessions';
-import { AuthError, object, string, uuid } from './input';
+import { AuthError, email, object, passwordInput, string, uuid } from './input';
+import { hashPassword } from './crypto';
 import { expireLocks, LOCK_DURATIONS } from './locks';
 
 export type Scope = 'ORGANIZATION' | 'SEASON' | 'TEAM' | 'MATCH';
@@ -26,6 +27,12 @@ export class Permissions {
   constructor(private readonly store: AuthStore) {}
   async bindings(userId: string) {
     return (await this.store.pool.query('SELECT id,role,scope_type,organization_id,season_id,team_id,match_id,venue_id FROM role_bindings WHERE user_id=$1 AND revoked_at IS NULL ORDER BY created_at,id', [userId])).rows;
+  }
+  /** Bindings plus active referee-crew memberships (REFEREE comes from referee_team_members, not role_bindings), for display only. */
+  async displayRoles(userId: string) {
+    const crews = (await this.store.pool.query(`SELECT DISTINCT t.id AS referee_team_id,t.name AS scope_name FROM referee_team_members m JOIN referee_profiles rp ON rp.id=m.referee_id JOIN referee_teams t ON t.id=m.referee_team_id
+      WHERE rp.user_id=$1 AND m.starts_at<=now() AND (m.ends_at IS NULL OR m.ends_at>now()) ORDER BY t.name`, [userId])).rows;
+    return [...await this.bindings(userId), ...crews.map(r => ({ id: null, role: 'REFEREE', scope_type: 'REFEREE_TEAM', referee_team_id: r.referee_team_id, scope_name: r.scope_name }))];
   }
   async admin(c: PoolClient, identity: Identity): Promise<void> {
     const result = await c.query("SELECT r.id FROM role_bindings r JOIN users u ON u.id=r.user_id JOIN auth_sessions s ON s.user_id=u.id WHERE r.user_id=$1 AND r.role='ADMIN' AND r.scope_type='SYSTEM' AND r.revoked_at IS NULL AND u.status='ACTIVE' AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now()", [identity.userId, identity.sessionId]);
@@ -156,7 +163,7 @@ export class Permissions {
           COALESCE(a.after_data->>'role',a.before_data->>'role') AS role,COALESCE(a.after_data->>'type',a.before_data->>'scopeType') AS "scopeType",ss.name AS "seasonName",a.after_data->>'duration' AS duration,a.after_data->>'lockedUntil' AS "lockedUntil"
         FROM audit_logs a LEFT JOIN users actor ON actor.id=a.actor_id LEFT JOIN seasons ss ON a.object_type='season' AND ss.id=a.object_id
         LEFT JOIN users target ON target.id::text=COALESCE(a.after_data->>'userId',a.before_data->>'userId')
-        WHERE a.action IN ('ROLE_GRANTED','ROLE_REVOKED','ACCOUNT_LOCKED','ACCOUNT_UNLOCKED','ACCOUNT_LOCK_EXPIRED','SINGLE_APPROVER_ENABLED','SINGLE_APPROVER_DISABLED','SEASON_SUSPENDED','SEASON_UNSUSPENDED','SEASON_DELETED','ORGANIZER_REQUEST_APPROVED','ORGANIZER_REQUEST_REJECTED') ORDER BY a.occurred_at DESC,a.id LIMIT 30`)).rows;
+        WHERE a.action IN ('ACCOUNT_CREATED_BY_ADMIN','PASSWORD_RESET_BY_ADMIN','ROLE_GRANTED','ROLE_REVOKED','ACCOUNT_LOCKED','ACCOUNT_UNLOCKED','ACCOUNT_LOCK_EXPIRED','SINGLE_APPROVER_ENABLED','SINGLE_APPROVER_DISABLED','SEASON_SUSPENDED','SEASON_UNSUSPENDED','SEASON_DELETED','ORGANIZER_REQUEST_APPROVED','ORGANIZER_REQUEST_REJECTED') ORDER BY a.occurred_at DESC,a.id LIMIT 30`)).rows;
     });
   }
   /** Admin console: the whole append-only audit trail, newest first, filtered by action, actor (name/email) and time range; 50 per page. */
@@ -185,6 +192,48 @@ export class Permissions {
       return { page, hasMore: rows.length > 50, items: rows.slice(0, 50), actions };
     });
   }
+  async createUser(identity: Identity, input: unknown, requestId: string) {
+    return this.store.transaction(async c => {
+      await this.admin(c, identity);
+      const body = object(input, ['email', 'displayName', 'password', 'reason']);
+      const address = email(body.email);
+      const displayName = string(body.displayName, 'displayName', 2, 100);
+      const reason = string(body.reason ?? '', 'reason', 0, 500).trim() || 'Tạo tài khoản theo yêu cầu quản trị';
+      const password = passwordInput(body.password);
+      if ([reason, displayName, address].some(v => v.toLowerCase().includes(password.toLowerCase()))) throw new AuthError('INVALID_INPUT', 'Keep the password out of account details', 422);
+      const result = await c.query(`INSERT INTO users(email_normalized,display_name,password_hash,status,email_verified_at,synthetic)
+        VALUES($1,$2,$3,'ACTIVE',now(),false) ON CONFLICT(email_normalized) DO NOTHING RETURNING id,status`,
+      [address, displayName, await hashPassword(password)]);
+      if (!result.rowCount) throw new AuthError('EMAIL_TAKEN', 'Email already in use', 409);
+      const { id, status } = result.rows[0];
+      await this.audit(c, identity.userId, 'ACCOUNT_CREATED_BY_ADMIN', 'user', id, null, { userId: id, email: address, displayName }, reason, requestId);
+      return { id, email: address, displayName, status };
+    });
+  }
+
+  async resetPassword(identity: Identity, id: string, input: unknown, requestId: string) {
+    const userId = uuid(id).toLowerCase();
+    return this.store.transaction(async c => {
+      await this.admin(c, identity);
+      if (userId === identity.userId) throw new AuthError('SELF_RESET', 'Use change password for your own account', 409);
+      const body = object(input, ['password', 'reason']);
+      const password = passwordInput(body.password);
+      const reason = string(body.reason, 'reason', 5, 500).trim();
+      if ([...reason].length < 5) throw new AuthError('INVALID_INPUT', 'Reason must have at least 5 characters', 422);
+      if (reason.includes(password)) throw new AuthError('INVALID_INPUT', 'Keep the password out of the reason', 422);
+      const user = (await c.query('SELECT synthetic FROM users WHERE id=$1 FOR UPDATE', [userId])).rows[0];
+      if (!user) throw new AuthError('NOT_FOUND', 'Account not found', 404);
+      const binding = await c.query("SELECT 1 FROM role_bindings WHERE user_id=$1 AND role='ADMIN' AND scope_type='SYSTEM' AND revoked_at IS NULL", [userId]);
+      if (binding.rowCount) throw new AuthError('ADMIN_TARGET', 'Cannot reset an administrator password', 403);
+      if (user.synthetic) throw new AuthError('SYNTHETIC_TARGET', 'Cannot reset a synthetic account', 409);
+      await c.query('UPDATE users SET password_hash=$2 WHERE id=$1', [userId, await hashPassword(password)]);
+      const sessionsRevoked = (await c.query('UPDATE auth_sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL', [userId])).rowCount;
+      await c.query("UPDATE auth_action_tokens SET used_at=now() WHERE user_id=$1 AND purpose='RESET' AND used_at IS NULL", [userId]);
+      await this.audit(c, identity.userId, 'PASSWORD_RESET_BY_ADMIN', 'user', userId, null, { userId, sessionsRevoked }, reason, requestId);
+      return { id: userId, sessionsRevoked };
+    });
+  }
+
   /** Admin console: lock (ACTIVE→LOCKED, every session revoked at once) or unlock (LOCKED→ACTIVE) another account, with a reason in the audit. */
   async setLocked(identity: Identity, userId: string, lock: boolean, input: unknown, requestId: string) {
     uuid(userId); const body = object(input, lock ? ['reason', 'duration'] : ['reason']); const reason = string(body.reason, 'reason', 5, 500).trim();

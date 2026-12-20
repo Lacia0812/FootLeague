@@ -201,13 +201,14 @@ export class RealtimeService implements OnApplicationShutdown {
     for (const u of users) await this.insertNotification(c, out, u.user_id, 'outbox:' + r.id, eventType, 'SEASON', season.id, payload);
   }
 
-  /** FR-30: a registration (team dossier) was approved / rejected / sent back. Only the team's active managers are told; the reason stays behind the permission-checked registration page. */
+  /** FR-30: a registration (team dossier) was approved / rejected / sent back. Only the team's active managers are told; the reason goes only to them. */
   private async notifyRegistration(c: Q, r: Row, out: Array<() => void>) {
-    const reg = (await c.query(`SELECT rg.id,rg.status,rg.team_id,t.name AS team,s.name AS season FROM registrations rg JOIN teams t ON t.id=rg.team_id JOIN seasons s ON s.id=rg.season_id WHERE rg.id=$1`, [r.aggregate_id])).rows[0];
+    const reg = (await c.query(`SELECT rg.id,rg.status,rg.reason,rg.team_id,t.name AS team,s.name AS season FROM registrations rg JOIN teams t ON t.id=rg.team_id JOIN seasons s ON s.id=rg.season_id WHERE rg.id=$1`, [r.aggregate_id])).rows[0];
     const status = (r.payload as Row)?.status;
     if (!reg || typeof status !== 'string') return;
     const managers = (await c.query("SELECT DISTINCT user_id FROM role_bindings WHERE role='TEAM_MANAGER' AND scope_type='TEAM' AND team_id=$1 AND revoked_at IS NULL", [reg.team_id])).rows;
-    const payload = { registrationId: reg.id, status, team: reg.team, season: reg.season };
+    // P22.46: private to the team's managers, so the organizer's reason for REJECTED / NEEDS_UPDATE is included.
+    const payload = { registrationId: reg.id, status, team: reg.team, season: reg.season, ...(status !== 'APPROVED' && reg.reason ? { reason: reg.reason } : {}) };
     for (const m of managers) await this.insertNotification(c, out, m.user_id, 'outbox:' + r.id, 'REGISTRATION_DECIDED', 'REGISTRATION', reg.id, payload);
   }
 
@@ -223,10 +224,13 @@ export class RealtimeService implements OnApplicationShutdown {
   }
 
   private async notify(c: Q, r: Row, eventType: string, out: Array<() => void>) {
+    // P22.46: a postponement carries the organizer's public reason (the outbox event is PUBLIC).
+    const reason = eventType === 'MATCH_POSTPONED' && typeof (r.payload as Row)?.reason === 'string' ? (r.payload as Row).reason as string : undefined;
     for (const f of await this.followers(c, r.aggregate_id)) {
+      const payload = { home: f.home, away: f.away, seasonId: f.season_id, ...(reason ? { reason } : {}) };
       const n = (await c.query(`INSERT INTO notifications(user_id,dedupe_key,event_type,target_type,target_id,payload) VALUES($1,$2,$3,'MATCH',$4,$5) ON CONFLICT(user_id,dedupe_key) DO NOTHING RETURNING id,created_at`,
-        [f.user_id, 'outbox:' + r.id, eventType, r.aggregate_id, JSON.stringify({ home: f.home, away: f.away, seasonId: f.season_id })])).rows[0];
-      if (n) this.announce(out, n, f.user_id, eventType, 'MATCH', r.aggregate_id, { home: f.home, away: f.away, seasonId: f.season_id });
+        [f.user_id, 'outbox:' + r.id, eventType, r.aggregate_id, JSON.stringify(payload)])).rows[0];
+      if (n) this.announce(out, n, f.user_id, eventType, 'MATCH', r.aggregate_id, payload);
     }
   }
 

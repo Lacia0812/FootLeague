@@ -155,7 +155,7 @@ test('P08 scheduling: resources, manual/baseline assignment, validation, publica
       JOIN resources x ON x.id=r.resource_id WHERE r.assignment_id=$1 AND x.pitch_id IS NOT NULL LIMIT 1 RETURNING id`, [pick.aid, v1Assignment])).rows[0].id;
     const pv = await ok(call(org, 'POST', `matches/${pick.id}/reopen`, { reason: 'Kiểm tra', preview: true }));
     assert.equal(pv.canReopen, false); assert.equal(pv.slotTaken, true);
-    assert.equal((await call(org, 'POST', `matches/${pick.id}/reopen`, { reason: 'Sai quyết định' })).body.code, 'SLOT_TAKEN');
+    assert.equal((await call(org, 'POST', `matches/${pick.id}/reopen`, { reason: 'Sai quyết định' })).body.code, 'MATCH_SLOT_UNAVAILABLE');
     assert.equal((await db.query('SELECT status FROM matches WHERE id=$1', [pick.id])).rows[0].status, 'CONFIRMED');
     await db.query('DELETE FROM resource_reservations WHERE id=$1', [squatter]);
     const ro = await ok(call(org, 'POST', `matches/${pick.id}/reopen`, { reason: 'Sai quyết định' }));
