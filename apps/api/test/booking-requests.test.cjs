@@ -89,7 +89,7 @@ test('P22.02 deadline rules and auto-confirm venues', async () => {
 });
 
 test('P22.03 cancel / reschedule quotes follow the policy snapshot and the clock', async () => {
-  const { call, ok, body, customer, mkVenue, shift, confirmed } = k;
+  const { call, ok, customer, mkVenue, shift, confirmed } = k;
   const v = await mkVenue(); const alice = await customer(); const bob = await customer();
   const b = await confirmed(v, alice, v.pitches[0], 6, 9, 10);
   let view = await ok(call(alice, 'GET', `bookings/${b.id}`));

@@ -7,7 +7,8 @@ import 'competition_logo.dart';
 import '../../core/network/api_client.dart';
 import '../../core/site_info.dart';
 import '../../shared/external_link.dart' if (dart.library.js_interop) '../../shared/external_link_web.dart' as ext;
-import '../../shared/main_shell.dart' show headerDownloadMinWidth, topNavMinWidth;
+import '../../core/feature_flags.dart';
+import '../../shared/main_shell.dart' show headerDownloadMinWidth, isAdminMode, topNavMinWidth;
 import '../../shared/ui/ui.dart';
 import '../auth/auth_repository.dart';
 import 'explore_sections.dart';
@@ -98,6 +99,13 @@ class _PublicSeasonsPageState extends ConsumerState<PublicSeasonsPage> {
     final partial = total > seasons.length;
     return Scaffold(
       body: SafeArea(top: false, child: PageBody(hero: _Hero(q: _q, area: _area, onArea: (v) { _area = v; search(); }, onSearch: search), footer: true, children: [
+        // P22.40: below topNavMinWidth there is no header pill, so venue booking opens from here (guests and every role but admin).
+        Consumer(builder: (context, ref, _) { final auth = ref.watch(authRepositoryProvider); return ListenableBuilder(listenable: auth, builder: (context, _) {
+          final admin = isAdminMode((auth.user?['roles'] as List?) ?? const []);
+          if (admin || MediaQuery.sizeOf(context).width >= topNavMinWidth || !flagsOf(ref).booking) return const SizedBox.shrink();
+          return Padding(padding: const EdgeInsets.only(bottom: Space.md), child: ShortcutTile(icon: Icons.stadium_outlined, title: 'Đặt sân',
+            description: 'Tìm sân bóng và khung giờ còn trống', onTap: () => context.go('/venues')));
+        }); }),
         if (items.isNotEmpty) LayoutBuilder(builder: (context, box) {
           final cols = box.maxWidth >= 900 ? 4 : 2;
           final w = (box.maxWidth - Space.md * (cols - 1)) / cols;

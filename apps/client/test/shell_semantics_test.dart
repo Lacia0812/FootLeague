@@ -92,7 +92,7 @@ void main() {
     expect(backTarget('/seasons'), isNull);
     expect(backTarget('/seasons/mua-1'), '/seasons');
     expect(backTarget('/matches/m1'), '/seasons');
-    expect(backTarget('/bookings/b1'), '/bookings'); expect(backTarget('/venues/v1'), '/venues'); expect(backTarget('/manage/rental'), '/dashboard'); expect(backTarget('/bookings'), '/dashboard'); // P22
+    expect(backTarget('/bookings/b1'), '/bookings'); expect(backTarget('/venues/v1'), '/venues'); expect(backTarget('/manage/rental'), '/dashboard'); expect(backTarget('/bookings'), '/dashboard'); expect(backTarget('/venues'), '/seasons'); // P22, P22.40
     expect(backTarget('/matches/m1/live'), '/dashboard');
     expect(backTarget('/lineups/m1/t1'), '/dashboard');
     expect(backTarget('/teams/t1'), '/teams');

@@ -15,13 +15,19 @@ export interface LlmRequest {
   tools: Array<ToolDefinition | { name: string; description: string; input_schema: Record<string, unknown> }>;
   /** Executes one model-requested call (validated + permission-checked by the service). */
   execute(name: string, input: unknown): Promise<LlmToolResult>;
+  onModelChange?(): void;
   maxToolCalls: number;
   signal?: AbortSignal;
+  deadlineMs?: number;
 }
-export interface LlmResult { text: string; toolCalls: number; inputTokens: number; outputTokens: number; costUsd: number; stoppedByTool: boolean }
+interface LlmUsage { toolCalls: number; inputTokens: number; outputTokens: number; costUsd: number }
+export interface LlmResult extends LlmUsage { text: string; model?: string; stoppedByTool: boolean }
 export interface LlmProvider { readonly name: string; run(request: LlmRequest): Promise<LlmResult> }
 
-export class LlmUnavailable extends Error { constructor(readonly reason: 'TIMEOUT' | 'RATE_LIMITED' | 'REFUSAL' | 'BUDGET' | 'TOOL_LOOP' | 'PROVIDER_ERROR' | 'TRUNCATED') { super(reason); } }
+export class LlmUnavailable extends Error {
+  usage?: LlmUsage;
+  constructor(readonly reason: 'TIMEOUT' | 'RATE_LIMITED' | 'REFUSAL' | 'BUDGET' | 'TOOL_LOOP' | 'PROVIDER_ERROR' | 'TRUNCATED', readonly httpStatus?: number) { super(reason); }
+}
 
 export class AnthropicProvider implements LlmProvider {
   readonly name = 'anthropic';
@@ -105,44 +111,73 @@ export function geminiSchema(schema: unknown): unknown {
   return out;
 }
 
+class GeminiStepTimeout extends LlmUnavailable {
+  constructor() { super('TIMEOUT'); }
+}
+
 export class GeminiProvider implements LlmProvider {
   readonly name = 'gemini';
   constructor(private readonly cfg: NonNullable<AssistantSettings['llm']>) {}
 
-  private thinking(): Record<string, unknown> | undefined {
+  private thinking(model: string): Record<string, unknown> | undefined {
     if (!this.cfg.effort) return undefined;
-    if (/^gemini-2\.5/.test(this.cfg.model)) return { thinkingBudget: { low: /pro/.test(this.cfg.model) ? 128 : 0, medium: 1024, high: -1 }[this.cfg.effort] };
+    if (/^gemini-2\.5/.test(model)) return { thinkingBudget: { low: /pro/.test(model) ? 128 : 0, medium: 1024, high: -1 }[this.cfg.effort] };
     return { thinkingLevel: this.cfg.effort };
   }
 
   async run(req: LlmRequest): Promise<LlmResult> {
+    // One request-wide allowance. Only the conversation and its supporting sources restart.
+    const usage: LlmUsage = { toolCalls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    const models = [this.cfg.model, ...(this.cfg.fallbackModels ?? [])];
+    const deadlineMs = req.deadlineMs ?? Date.now() + this.cfg.timeoutMs;
+    for (const [index, model] of models.entries()) {
+      try {
+        return await this.runModel(req, model, usage, deadlineMs);
+      } catch (error) {
+        if (!(error instanceof LlmUnavailable)) throw error;
+        error.usage = usage;
+        const retryable = (error instanceof GeminiStepTimeout && deadlineMs - Date.now() >= 1500) ||
+          error.reason === 'RATE_LIMITED' ||
+          (error.reason === 'PROVIDER_ERROR' && (error.httpStatus === 500 || error.httpStatus === 503));
+        if (!retryable || index === models.length - 1 || req.signal?.aborted) throw error;
+        req.onModelChange?.();
+      }
+    }
+    throw new LlmUnavailable('PROVIDER_ERROR');
+  }
+
+  private async runModel(req: LlmRequest, model: string, usage: LlmUsage, deadlineMs: number): Promise<LlmResult> {
     const contents: GContent[] = [
       ...req.history.map(t => ({ role: t.role === 'assistant' ? 'model' as const : 'user' as const, parts: [{ text: t.text }] })),
       { role: 'user', parts: [{ text: req.question }] },
     ];
     const functionDeclarations = req.tools.map(t => ({ name: t.name, description: t.description, parameters: geminiSchema(t.input_schema) }));
-    const thinkingConfig = this.thinking();
-    let inputTokens = 0; let outputTokens = 0; let toolCalls = 0;
-    const cost = () => (inputTokens * this.cfg.priceInPerMTok + outputTokens * this.cfg.priceOutPerMTok) / 1e6;
-    const url = `${this.cfg.baseUrl ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(this.cfg.model)}:generateContent`;
+    const thinkingConfig = this.thinking(model);
+    const url = `${this.cfg.baseUrl ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     for (let round = 0; round <= req.maxToolCalls; round++) {
       let body: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- provider JSON
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs <= 0 || req.signal?.aborted) throw new LlmUnavailable('TIMEOUT');
+      const step = AbortSignal.timeout(Math.min(this.cfg.stepTimeoutMs, remainingMs));
+      const signal = req.signal ? AbortSignal.any([req.signal, step]) : step;
       try {
-        const signal = req.signal ? AbortSignal.any([req.signal, AbortSignal.timeout(this.cfg.timeoutMs)]) : AbortSignal.timeout(this.cfg.timeoutMs);
         const res = await fetch(url, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': this.cfg.apiKey }, body: JSON.stringify({
           systemInstruction: { parts: [{ text: req.system }] }, contents, tools: [{ functionDeclarations }], toolConfig: { functionCallingConfig: { mode: 'AUTO' } },
           generationConfig: { maxOutputTokens: this.cfg.maxTokens, ...(thinkingConfig ? { thinkingConfig } : {}) },
         }) });
         if (res.status === 429) throw new LlmUnavailable('RATE_LIMITED');
-        if (!res.ok) throw new LlmUnavailable('PROVIDER_ERROR'); // status only; never log the body
+        if (!res.ok) throw new LlmUnavailable('PROVIDER_ERROR', res.status); // status only; never log the body
         body = await res.json() as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
       } catch (error) {
+        if (req.signal?.aborted || Date.now() >= deadlineMs) throw new LlmUnavailable('TIMEOUT');
+        if (step.aborted && this.cfg.stepTimeoutMs < remainingMs) throw new GeminiStepTimeout();
         if (error instanceof LlmUnavailable) throw error;
         if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) throw new LlmUnavailable('TIMEOUT');
         throw new LlmUnavailable('PROVIDER_ERROR');
       }
       const u = body.usageMetadata ?? {};
-      inputTokens += u.promptTokenCount ?? 0; outputTokens += (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
+      usage.inputTokens += u.promptTokenCount ?? 0; usage.outputTokens += (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0);
+      usage.costUsd = (usage.inputTokens * this.cfg.priceInPerMTok + usage.outputTokens * this.cfg.priceOutPerMTok) / 1e6;
       if (body.promptFeedback?.blockReason) throw new LlmUnavailable('REFUSAL');
       const cand = body.candidates?.[0];
       if (!cand) throw new LlmUnavailable('PROVIDER_ERROR');
@@ -152,20 +187,20 @@ export class GeminiProvider implements LlmProvider {
       const calls = parts.filter(p => p.functionCall);
       if (!calls.length) {
         const text = parts.filter(p => typeof p.text === 'string' && !p.thought).map(p => p.text).join('').trim();
-        return { text, toolCalls, inputTokens, outputTokens, costUsd: cost(), stoppedByTool: false };
+        return { text, model, ...usage, stoppedByTool: false };
       }
-      if (cost() >= this.cfg.maxCostUsd) throw new LlmUnavailable('BUDGET');
+      if (usage.costUsd >= this.cfg.maxCostUsd) throw new LlmUnavailable('BUDGET');
       contents.push({ role: 'model', parts }); // returned unchanged (keeps thought signatures)
       const responses: GPart[] = []; let stop = false;
       for (const part of calls) {
         const call = part.functionCall!;
-        if (toolCalls >= req.maxToolCalls) { responses.push({ functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: { error: 'Đã đạt giới hạn số lần tra cứu cho câu hỏi này.' } } }); continue; }
-        toolCalls++;
+        if (usage.toolCalls >= req.maxToolCalls) { responses.push({ functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: { error: 'Đã đạt giới hạn số lần tra cứu cho câu hỏi này.' } } }); continue; }
+        usage.toolCalls++;
         const out = await req.execute(call.name, call.args ?? {});
         if (out.stop) stop = true;
         responses.push({ functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: out.isError ? { error: out.content } : { content: out.content } } });
       }
-      if (stop) return { text: '', toolCalls, inputTokens, outputTokens, costUsd: cost(), stoppedByTool: true };
+      if (stop) return { text: '', model, ...usage, stoppedByTool: true };
       contents.push({ role: 'user', parts: responses });
     }
     throw new LlmUnavailable('TOOL_LOOP');
@@ -181,6 +216,7 @@ export function providerFor(settings: AssistantSettings): LlmProvider | null {
 export const SYSTEM_PROMPT = `Bạn là trợ lý tra cứu của FootLeague, nền tảng quản lý giải bóng đá phong trào. Trả lời bằng tiếng Việt, ngắn gọn (tối đa khoảng 120 từ), văn bản thuần, không dùng HTML, không chèn đường dẫn hay URL.
 
 Quy tắc bắt buộc:
+- Chỉ trả lời đúng câu hỏi, không thêm thông tin. Hỏi ai dẫn đầu thì trả lời một câu gồm đội đầu bảng và số điểm (có thể kèm cách đội nhì bao nhiêu điểm). Hỏi đội X hạng mấy thì chỉ nêu hạng và điểm của X. Hỏi đội bét bảng thì chỉ nêu đội đó. Chỉ liệt kê bảng hoặc danh sách khi người dùng yêu cầu rõ (bảng xếp hạng, BXH, top N, danh sách). Không tự thêm tiêu chí xếp hạng, lịch hay thông tin khác nếu không được hỏi.
 - Mọi số liệu về trận, lịch, bảng xếp hạng, thống kê và điều lệ phải lấy từ công cụ trong lượt hỏi hiện tại. Không dùng số liệu từ các lượt trước, không tự suy đoán, không tự điền số.
 - Nếu thiếu mùa giải, tên đội trùng hoặc không rõ trận nào, gọi công cụ ask_clarification với các lựa chọn lấy từ kết quả công cụ. Không đoán.
 - Phân biệt rõ lịch đã công bố, tỷ số tạm thời (trận đang đá hoặc chờ duyệt) và kết quả chính thức (đã được Ban tổ chức duyệt). BXH chỉ tính trận đã duyệt; nêu bản công bố (publishedRevision) và phiên bản điều lệ khi giải thích BXH.

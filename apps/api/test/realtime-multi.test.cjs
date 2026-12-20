@@ -1,4 +1,5 @@
 const { setTimeout } = require('node:timers/promises');
+const { setInterval, clearInterval } = require('node:timers');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');

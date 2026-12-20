@@ -122,7 +122,7 @@ export class Permissions {
         FROM role_bindings r LEFT JOIN organizations o ON o.id=r.organization_id LEFT JOIN seasons s ON s.id=r.season_id LEFT JOIN teams t ON t.id=r.team_id
         LEFT JOIN matches m ON m.id=r.match_id LEFT JOIN venues v ON v.id=r.venue_id
         WHERE r.user_id=ANY($1) AND r.revoked_at IS NULL ORDER BY r.created_at,r.id`, [users.map(u => u.id)])).rows : [];
-      return users.map(u => ({ ...u, roles: roles.filter(r => r.userId === u.id).map(({ userId: _, ...r }) => r),
+      return users.map(u => ({ ...u, roles: roles.flatMap(({ userId, ...role }) => userId === u.id ? [role] : []),
         players: players.filter(p => p.userId === u.id).map(p => ({ name: p.name, teams: p.teams })) }));
     });
   }

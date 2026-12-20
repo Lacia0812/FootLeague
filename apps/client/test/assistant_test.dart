@@ -71,6 +71,12 @@ Future<void> _ask(WidgetTester t, String q) async {
 }
 
 void main() {
+  test('allow-listed routes include venue booking; unknown and nested venue paths are dropped', () {
+    expect(isAllowedRoute('/venues'), isTrue);
+    expect(isAllowedRoute('/venues/x'), isFalse);
+    expect(isAllowedRoute('javascript:alert(1)'), isFalse);
+    expect(AssistantLink.fromJson({'label': 'Đặt sân', 'route': '/venues'})?.route, '/venues');
+  });
   test('P21.04d floating button stays off match operation, lineup, admin and chat screens', () {
     for (final loc in ['/matches/abc/live', '/lineups/m/t', '/admin', '/admin/audit', '/assistant']) { expect(assistantFabHidden(loc), isTrue, reason: loc); }
     for (final loc in ['/seasons', '/seasons/premier-league-2026-27', '/matches/abc', '/clubs/x', '/dashboard']) { expect(assistantFabHidden(loc), isFalse, reason: loc); }

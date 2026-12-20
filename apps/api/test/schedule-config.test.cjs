@@ -6,7 +6,6 @@ const { loadConfig } = require('../dist/config');
 const { AuthStore } = require('../dist/auth/store');
 const { digest, token } = require('../dist/auth/crypto');
 const { id } = require('../database/seed.cjs');
-const { RealtimeService } = require('../dist/realtime/realtime.service');
 process.loadEnvFile('../../.env');
 
 test('P21.S1 season calendar via API: config validation + audit, baseline/validator honour match days, slots, max per day, weekly rounds (real PostgreSQL)', async () => {

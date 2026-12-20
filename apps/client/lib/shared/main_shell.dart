@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/feature_flags.dart';
 import '../core/network/public_cache.dart';
 import '../core/push/push_platform.dart';
 import '../core/push/push_session.dart';
@@ -48,6 +49,9 @@ int tabIndexFor(String location) {
 /// A system admin works in the back office: the public tabs (Khám phá, Lịch, Theo dõi, Thông báo) give way to labelled admin
 /// destinations, on every layout (top header, rail, phone bar). Public pages stay reachable by link.
 bool isAdminMode(List roles) => roles.any((x) => x is Map && x['role'] == 'ADMIN');
+
+/// Public venue search and the user's own bookings (the header's "Đặt sân" pill lights up on these).
+bool isBookingLocation(String location) => location == '/venues' || location.startsWith('/venues/') || location == '/bookings' || location.startsWith('/bookings/');
 
 String unreadLabel(int n) => n > 99 ? '99+' : '$n';
 
@@ -114,12 +118,39 @@ String? backTarget(String location) {
   // P22: booking pages (venue staff reach the rental screen without season management, so it backs to the account page).
   if (location.startsWith('/bookings/')) return '/bookings';
   if (location.startsWith('/venues/')) return '/venues';
-  if (location == '/bookings' || location == '/venues' || location == '/manage/rental') return '/dashboard';
+  if (location == '/venues') return shellTabs.first.$1; // P22.40: reached from Explore or the header
+  if (location == '/bookings' || location == '/manage/rental') return '/dashboard';
   if (location.startsWith('/manage/')) return '/manage';
   if (location.startsWith('/admin/')) return '/admin';
   final tab = tabIndexFor(location);
   if (tab >= 0 && !isTabRoot(location)) return shellTabs[tab].$1;
   return shellTabs.first.$1;
+}
+
+/// Phone bar whose labels all stay on one line at one size. On narrow screens or with large system text the longest label
+/// ("Thông báo") used to wrap to two lines while its neighbours kept one.
+class OneLineNavBar extends StatelessWidget {
+  const OneLineNavBar({super.key, required this.selectedIndex, required this.onDestinationSelected, required this.destinations});
+  final int selectedIndex; final ValueChanged<int> onDestinationSelected; final List<NavigationDestination> destinations;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+    final theme = NavigationBarTheme.of(context);
+    final base = theme.labelTextStyle?.resolve(const {WidgetState.selected}) ?? Theme.of(context).textTheme.labelMedium!;
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3); // the same cap NavigationBar puts on its labels
+    var widest = 0.0;
+    for (final d in destinations) {
+      final p = TextPainter(text: TextSpan(text: d.label, style: base), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+      if (p.width > widest) widest = p.width;
+      p.dispose();
+    }
+    final slot = box.maxWidth / destinations.length - 4; // 2 px of air on each side
+    final k = widest <= slot ? 1.0 : slot / widest;
+    final bar = NavigationBar(selectedIndex: selectedIndex, onDestinationSelected: onDestinationSelected, destinations: destinations);
+    return k == 1 ? bar : NavigationBarTheme(data: theme.copyWith(labelTextStyle: WidgetStateProperty.resolveWith((s) {
+      final t = theme.labelTextStyle?.resolve(s) ?? base;
+      return t.copyWith(fontSize: (t.fontSize ?? 12) * k, letterSpacing: (t.letterSpacing ?? 0) * k);
+    })), child: bar);
+  });
 }
 
 /// Adaptive navigation: NavigationBar (<600), NavigationRail (600–1279), extended rail with brand + management group (≥1280).
@@ -227,7 +258,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       final showBar = items.any((m) => m.$1 == loc);
       return Scaffold(
         body: body,
-        bottomNavigationBar: showBar ? NavigationBar(selectedIndex: at ?? 0, onDestinationSelected: (i) => context.go(items[i].$1),
+        bottomNavigationBar: showBar ? OneLineNavBar(selectedIndex: at ?? 0, onDestinationSelected: (i) => context.go(items[i].$1),
           destinations: [for (final m in items) NavigationDestination(icon: Icon(m.$3), selectedIcon: Icon(m.$4), label: shortNavLabel(m), tooltip: m.$2)]) : null,
       );
     }
@@ -235,7 +266,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       final showBar = isTabRoot(loc);
       return Scaffold(
         body: body,
-        bottomNavigationBar: showBar ? NavigationBar(selectedIndex: tab < 0 ? 0 : tab, onDestinationSelected: (i) => context.go(shellTabs[i].$1),
+        bottomNavigationBar: showBar ? OneLineNavBar(selectedIndex: tab < 0 ? 0 : tab, onDestinationSelected: (i) => context.go(shellTabs[i].$1),
           destinations: [for (var i = 0; i < shellTabs.length; i++) NavigationDestination(icon: icon(i), selectedIcon: icon(i, selected: true), label: shellTabs[i].$2)]) : null,
       );
     }
@@ -291,7 +322,7 @@ class _PublicSiteButton extends StatelessWidget {
 /// Width from which the shell uses the top header instead of the rail.
 const topNavMinWidth = 1100.0;
 /// Width from which the header also has room for the Android download (narrower: it sits in the Explore hero).
-const headerDownloadMinWidth = 1220.0;
+const headerDownloadMinWidth = 1500.0;
 
 class _TopHeader extends StatelessWidget {
   const _TopHeader({required this.location, required this.tab, required this.manage, required this.manageIndex, required this.signedIn, required this.unread, this.admin = false});
@@ -301,7 +332,7 @@ class _TopHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Theme.of(context).colorScheme; final t = Theme.of(context).textTheme;
     final width = MediaQuery.sizeOf(context).width;
-    final roomy = width >= 1400;
+    final roomy = width >= 1600; // full management labels and "Tải app Android"; narrower they would push the main tabs off the bar
     final gutter = Space.gutter(width);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final onAuthPage = location == '/login' || location == '/register' || location.startsWith('/auth');
@@ -323,11 +354,23 @@ class _TopHeader extends StatelessWidget {
             for (final (i, m) in manage.indexed) Padding(padding: const EdgeInsets.only(right: 4), child: NavPill(
               label: m.$2, icon: manageIndex == i ? m.$4 : m.$3, selected: manageIndex == i, onTap: () => context.go(m.$1))),
           ])))
-          else Expanded(child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
-            for (var i = 0; i < 4; i++) Padding(padding: const EdgeInsets.only(right: 4), child: NavPill(
-              label: shellTabs[i].$2, icon: tab == i ? shellTabs[i].$4 : shellTabs[i].$3, selected: tab == i,
-              badge: i == 3 && unread > 0 ? unreadLabel(unread) : null, onTap: () => context.go(shellTabs[i].$1))),
-          ]))),
+          else Expanded(child: Consumer(builder: (context, ref, _) {
+            // P22.40: venue booking for guests and every signed-in role except admin (phones get a card on Explore instead).
+            final booking = flagsOf(ref).booking;
+            final items = [
+              for (var i = 0; i < 4; i++) (label: shellTabs[i].$2, icon: tab == i ? shellTabs[i].$4 : shellTabs[i].$3, selected: tab == i,
+                badge: i == 3 && unread > 0 ? unreadLabel(unread) : null, path: shellTabs[i].$1),
+              if (booking) (label: 'Đặt sân', icon: isBookingLocation(location) ? Icons.stadium : Icons.stadium_outlined, selected: isBookingLocation(location), badge: null, path: '/venues'),
+            ];
+            return LayoutBuilder(builder: (context, box) {
+              // Every label stays whole: when the row does not fit, the pills tighten, then fall back to icons (name in the tooltip).
+              final density = navDensityFor(context, [for (final m in items) m.label], box.maxWidth - (unread > 0 ? 32 : 0)); // the unread count beside its label
+              return SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
+                for (final m in items) Padding(padding: EdgeInsets.only(right: density == NavDensity.regular ? 4 : 2), child: NavPill(
+                  label: m.label, icon: m.icon, selected: m.selected, badge: m.badge, dense: density == NavDensity.dense, iconOnly: density == NavDensity.icons, onTap: () => context.go(m.path))),
+              ]));
+            });
+          })),
           const SizedBox(width: Space.md),
           if (!admin) for (final (i, m) in manage.indexed) Padding(padding: const EdgeInsets.only(right: 4), child: NavPill(
             label: m.$2, icon: manageIndex == i ? m.$4 : m.$3, selected: manageIndex == i, iconOnly: !roomy, onTap: () => context.go(m.$1))),
@@ -352,13 +395,31 @@ class _TopHeader extends StatelessWidget {
 }
 
 enum NavPillStyle { nav, outlined, filled }
+enum NavDensity { regular, dense, icons }
+
+/// How the header's main pills fit in [maxWidth]: measured with the real label style and text scale (selected weight, the widest).
+NavDensity navDensityFor(BuildContext context, List<String> labels, double maxWidth) {
+  final style = Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w800);
+  final scaler = MediaQuery.textScalerOf(context);
+  var text = 0.0;
+  for (final l in labels) {
+    final p = TextPainter(text: TextSpan(text: l, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+    text += p.width; p.dispose();
+  }
+  final icon = scaler.scale(20) + 8; // icon + gap, per pill
+  if (text + labels.length * (icon + 32 + 4) <= maxWidth) return NavDensity.regular;
+  if (text + labels.length * (icon + 20 + 2) <= maxWidth) return NavDensity.dense;
+  return NavDensity.icons;
+}
 
 /// Header navigation pill. Exposed to assistive tech as a link (not a button) so it never shadows a page's own action of the same name.
 class NavPill extends StatefulWidget {
-  const NavPill({super.key, required this.label, required this.icon, required this.onTap, this.selected = false, this.badge, this.iconOnly = false, this.style = NavPillStyle.nav, this.leading});
+  const NavPill({super.key, required this.label, required this.icon, required this.onTap, this.selected = false, this.badge, this.iconOnly = false, this.dense = false, this.style = NavPillStyle.nav, this.leading});
   /// Shown instead of the icon (own profile photo).
   final Widget? leading;
   final String label; final IconData icon; final VoidCallback onTap; final bool selected; final String? badge; final bool iconOnly; final NavPillStyle style;
+  /// Narrower padding, used when the header row is short of room.
+  final bool dense;
   @override
   State<NavPill> createState() => _NavPillState();
 }
@@ -380,7 +441,7 @@ class _NavPillState extends State<NavPill> {
     if (widget.badge != null && widget.iconOnly) ic = Badge(label: Text(widget.badge!), child: ic);
     final pill = AnimatedContainer(
       duration: const Duration(milliseconds: 160), curve: Curves.easeOutCubic,
-      padding: EdgeInsets.symmetric(horizontal: widget.iconOnly ? 12 : 16, vertical: 10),
+      padding: EdgeInsets.symmetric(horizontal: widget.iconOnly ? 12 : widget.dense ? 10 : 16, vertical: 10),
       decoration: ShapeDecoration(color: bg, shape: StadiumBorder(side: border == null ? BorderSide.none : BorderSide(color: border)),
         shadows: widget.style == NavPillStyle.filled ? [BoxShadow(color: AppColors.brand.withValues(alpha: _hover ? .45 : .3), blurRadius: _hover ? 18 : 12, offset: const Offset(0, 6))] : null),
       child: Row(mainAxisSize: MainAxisSize.min, children: [

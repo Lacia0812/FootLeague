@@ -1,4 +1,5 @@
 const { test } = require('node:test');
+const { setTimeout } = require('node:timers');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { URL, URLSearchParams } = require('node:url');

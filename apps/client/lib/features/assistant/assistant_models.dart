@@ -3,7 +3,7 @@
 /// from validated ids; the client never opens anything the model could have written).
 library;
 
-final _routeAllow = RegExp(r'^/(seasons(/[a-z0-9-]{3,80}(/standings)?)?|matches/[0-9a-f-]{36}|dashboard|follows|manage(/[0-9a-f-]{36}(/(results|schedule|registrations))?)?|teams|schedule|admin(/audit)?|lineups/[0-9a-f-]{36}/[0-9a-f-]{36})$');
+final _routeAllow = RegExp(r'^/(seasons(/[a-z0-9-]{3,80}(/standings)?)?|matches/[0-9a-f-]{36}|venues|dashboard|follows|manage(/[0-9a-f-]{36}(/(results|schedule|registrations))?)?|teams|schedule|admin(/audit)?|lineups/[0-9a-f-]{36}/[0-9a-f-]{36})$');
 bool isAllowedRoute(String? route) => route != null && _routeAllow.hasMatch(route);
 
 String? _s(Object? v) => v is String && v.isNotEmpty ? v : null;

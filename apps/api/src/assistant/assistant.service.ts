@@ -81,7 +81,7 @@ export class AssistantService {
     }
     if (!(await this.memory.claim(principalKey, clientMessageId))) throw new AuthError('ASSISTANT_BUSY', 'The same message is still being processed', 409);
     const started = performance.now();
-    let mode: Mode = 'BASIC'; let degraded = false; let reason: string | undefined; let usage = { toolCalls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
+    let mode: Mode = 'BASIC'; let degraded = false; let reason: string | undefined; let model: string | undefined; let usage = { toolCalls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0 };
     try {
       const conversationId = requested ?? randomUUID();
       const conv: Conversation = (principal.kind === 'user' && requested ? await this.memory.load(principal.userId, principal.sessionId, conversationId) : null) ?? { turns: [], context: {}, count: 0 };
@@ -95,9 +95,10 @@ export class AssistantService {
         if (provider && !writeIntent(message) && !MY_WORK.test(fold(message)) && !PREDICT.test(fold(message)) && !(await new BasicEngine(this.tools, new ToolSession(principal)).needsSeason(message, context, conv.context))) {
           try {
             const out = await this.llm(provider, settings, session, message, context, conv);
-            draft = out.draft; usage = out.usage; mode = 'LLM';
+            draft = out.draft; usage = out.usage; model = out.model; mode = 'LLM';
           } catch (error) {
             // Provider down, slow, refused or over budget: answer from the deterministic tools instead of failing.
+            if (error instanceof LlmUnavailable && error.usage) usage = error.usage;
             degraded = true; reason = error instanceof LlmUnavailable ? error.reason : 'PROVIDER_ERROR';
             if (!(error instanceof LlmUnavailable) && !(error instanceof ToolInputError)) console.error(JSON.stringify({ level: 'error', event: 'assistant_llm_error', requestId: req.res?.getHeader('X-Request-Id'), name: (error as Error)?.name }));
             draft = await new BasicEngine(this.tools, session).answer(message, context, conv.context);
@@ -113,7 +114,7 @@ export class AssistantService {
       }
       await this.memory.store(principalKey, clientMessageId, hash, reply);
       // Metadata only: no question, answer, names or identifiers of the user.
-      console.log(JSON.stringify({ level: 'info', event: 'assistant_message', requestId: req.res?.getHeader('X-Request-Id'), principal: principal.kind, mode, degraded, reason, status: reply.status, tools: session.calls, toolCalls: session.calls.length, sources: reply.sources.length, latencyMs: Math.round(performance.now() - started), inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: Number(usage.costUsd.toFixed(6)) }));
+      console.log(JSON.stringify({ level: 'info', event: 'assistant_message', requestId: req.res?.getHeader('X-Request-Id'), principal: principal.kind, mode, model, degraded, reason, status: reply.status, tools: session.calls, toolCalls: session.calls.length, sources: reply.sources.length, latencyMs: Math.round(performance.now() - started), inputTokens: usage.inputTokens, outputTokens: usage.outputTokens, costUsd: Number(usage.costUsd.toFixed(6)) }));
       return reply;
     } catch (error) {
       await this.memory.release(principalKey, clientMessageId);
@@ -137,19 +138,23 @@ export class AssistantService {
     let local = '';
     if (context.seasonSlug) { try { const season = await this.tools.season(session, context.seasonSlug); const tz = safeZone(season.timezone); local = ` Ngày hiện tại theo múi giờ mùa giải (${tz}): ${localDate(new Date(), tz)}.`; } catch { /* the model will ask */ } }
     const question = `Thời điểm hiện tại (UTC): ${new Date().toISOString()}.${local}\nNgữ cảnh trang (ID do hệ thống cung cấp): ${JSON.stringify(context)}\nNgữ cảnh lượt trước: ${JSON.stringify(conv.context)}\nCâu hỏi của người dùng: ${redact(message)}`;
-    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), settings.llm!.timeoutMs);
+    const { timeoutMs } = settings.llm!;
+    const deadlineMs = Date.now() + timeoutMs;
+    const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const result = await provider.run({
+        deadlineMs,
         system: SYSTEM_PROMPT, question, tools: [...TOOL_DEFINITIONS, CLARIFY_TOOL], execute, maxToolCalls: settings.maxToolCalls, signal: controller.signal,
+        onModelChange: () => { sources.length = 0; links.length = 0; clarify = null; },
         history: conv.turns.flatMap(t => [{ role: 'user' as const, text: t.q }, { role: 'assistant' as const, text: t.a }]),
       });
       const usage = { toolCalls: result.toolCalls, inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd };
-      if (clarify) return { draft: clarify as Draft, usage };
+      if (clarify) return { draft: clarify as Draft, usage, model: result.model ?? settings.llm!.model };
       const text = cleanText(result.text);
       if (!text) throw new LlmUnavailable('PROVIDER_ERROR');
       const seasonSlug = context.seasonSlug ?? sources.find(s => s.seasonSlug)?.seasonSlug;
       const matches = [...new Set(sources.filter(s => s.matchId).map(s => s.matchId!))];
-      return { draft: { status: sources.length ? 'ANSWERED' : 'NO_DATA', text, sources, links, clarifications: [], context: { ...context, ...(seasonSlug ? { seasonSlug } : {}), ...(matches.length === 1 ? { matchId: matches[0] } : {}) } } as Draft, usage };
+      return { draft: { status: sources.length ? 'ANSWERED' : 'NO_DATA', text, sources, links, clarifications: [], context: { ...context, ...(seasonSlug ? { seasonSlug } : {}), ...(matches.length === 1 ? { matchId: matches[0] } : {}) } } as Draft, usage, model: result.model ?? settings.llm!.model };
     } finally { clearTimeout(timer); }
   }
 

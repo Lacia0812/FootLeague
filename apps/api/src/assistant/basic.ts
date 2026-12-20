@@ -31,6 +31,21 @@ const GENERIC = new Set(['doi', 'club', 'clb', 'united', 'city', 'fc', 'the', 'a
 /** Questions ABOUT a write ("đã duyệt chưa?", "khi nào xếp lịch?") are lookups, not requests to act. */
 const QUESTION = /\b(vi sao|tai sao|khi nao|bao gio|chua|co .{1,30} khong|da .{1,30} chua|trang thai|ai (da|se))\b|\?\s*$/;
 const HOW_TO = /\b(lam sao|lam the nao|cach|the nao de|o dau|huong dan)\b/;
+const COUNT_TEAMS = /\b((bao nhieu|may) (clb|doi)|so (luong )?doi (tham gia|thi dau|trong giai))\b/;
+const LEADER = /\b(dan dau|dung dau|ngoi dau|top 1|(?<!ty |hieu )so (1|mot)|dau bang|nhat bang|ai nhat)\b/;
+const BOTTOM = /\b(cuoi bang|bet bang|xep cuoi|dung cuoi)\b/;
+const FULL_TABLE = /\b(bxh|bang xep hang|xep hang chung|top ([2-9]|[1-9]\d+)|ca bang|danh sach)\b/;
+const TEAM_RANK = /\b(thu hang|hang may|hang bao nhieu|dung thu|thu may|vi tri thu)\b/;
+const TITLE_RACE = /\b(kha nang|co hoi|ung (cu|vien)|ai (se|co the)|doi nao (se|co the)|dua tranh|cuoc dua)\b.*\bvo dich\b/;
+const OVERVIEW = /\b(tong quan|gioi thieu|thong tin|the thuc|giai gi|mua nao|bat dau|ket thuc|thoi gian|dia diem)\b/;
+const EXAMPLES = 'Bạn thử hỏi “Giải có bao nhiêu đội?”, “Ai đang dẫn đầu?”, “Hôm nay có trận nào?” hoặc “Làm sao để đặt sân?”';
+
+function greeting(q: string): string | undefined {
+  const phrase = q.replace(/[.!?,…]+$/u, '').trim();
+  if (/^(cam on|cam on ban|thanks)( nhe| nha| nhieu)?$/.test(phrase)) return 'Không có gì!';
+  if (/^(ok|oke|okay|duoc roi)( nhe| nha)?$/.test(phrase)) return 'Vâng, mình sẵn sàng giúp bạn.';
+  if (/^((xin )?chao( ban)?|hi|hello|ban la ai)$/.test(phrase)) return 'Chào bạn! Mình là trợ lý FootLeague.';
+}
 
 /** P21.06: win-probability questions. Answered only from the P19 service (never by the model), so no probability can be invented. */
 export const PREDICT = /du doan|xac suat|ty le (thang|thua|hoa)|kha nang (thang|thua|hoa)|ai se thang|co thang (duoc )?khong|ty le keo/;
@@ -50,7 +65,7 @@ export function intentOf(q: string, hasMatch: boolean): string {
   if (/ghi ban|ghi (nhieu|duoc) (ban|nhat)|nhieu ban nhat|vua pha luoi|ban thang nhieu|kien tao|chan thu|top ghi/.test(q)) return 'scorers';
   if (/chua (duoc )?(cong|tinh|cap nhat) diem|chua (duoc )?(len|cap nhat|vao|tinh vao) (bxh|bang)|chua duoc tinh|chua thay diem/.test(q)) return 'pending';
   if (/bang diem|xep (tren|duoi)|tren hon|vi sao .*(hang|xep)|tai sao .*(hang|xep)|tieu chi phu|xep hang the nao/.test(q)) return 'tiebreak';
-  if (/\bbxh\b|bang xep hang|xep hang|dan dau|dung dau|thu hang|hang may|hang bao nhieu|dung thu|thu may|vi tri thu|\btop\b|vo dich|ngoi dau|cuoi bang/.test(q)) return 'standings';
+  if (LEADER.test(q) || BOTTOM.test(q) || TEAM_RANK.test(q) || /\bbxh\b|xep hang|\btop\b|vo dich|\bca bang\b|^danh sach( doi)?[?.!]*$/.test(q)) return 'standings';
   if (/dieu le|\bluat\b|the le|the thuc|quy dinh|\bhoa thi\b|hoa (sau|het) (90|thoi gian)|the vang|the do|treo gio|ky luat|duoc bao nhieu diem|tinh diem|hiep phu|luan luu|tranh hang ba|thay nguoi|bao nhieu phut|toi da .*cau thu|toi thieu .*cau thu/.test(q)) return 'rules';
   if (/phong do|so sanh|doi dau|ai manh hon|(5|nam) tran gan|tran gan day/.test(q)) return 'form';
   if (/ty so|ket qua|tom tat|thang hay thua|ai thang|thang may|thua may/.test(q)) return 'result';
@@ -104,8 +119,16 @@ export class BasicEngine {
 
   async answer(question: string, ctx: AssistantContext, remembered: AssistantContext): Promise<Draft> {
     const q = fold(question);
+    const hello = greeting(q);
+    if (hello) return this.done('ANSWERED', hello + ' Bạn có thể hỏi “Ai đang dẫn đầu giải?”', ctx);
     const write = writeIntent(question);
     if (write) {
+      if (write.howTo && write.action === 'đặt sân' && !/huy/.test(q)) {
+        const route = '/venues';
+        this.sources.push({ kind: 'GUIDE', label: 'Hướng dẫn đặt sân', route });
+        this.links.push({ label: 'Đặt sân', route });
+        return this.done('ANSWERED', 'Bạn cần đăng nhập để đặt sân. Mở “Đặt sân” (/venues) bằng nút trên thanh trên cùng ở máy tính hoặc thẻ đầu trang Khám phá trên điện thoại. Chọn sân, chọn ô giờ còn trống rồi bấm “Giữ chỗ”. Bạn có 10 phút để hoàn tất đặt sân. Trợ lý không đặt sân thay bạn.', ctx);
+      }
       this.links.push({ label: write.route === '/manage' ? 'Mở trang quản lý mùa giải' : write.route === '/schedule' ? 'Mở lịch của tôi' : 'Mở trang tài khoản', route: write.route });
       if (write.howTo) return this.done('ANSWERED', `Việc ${write.action} được thực hiện trên màn hình tương ứng và chỉ dành cho tài khoản có quyền; hệ thống kiểm tra quyền khi bạn thao tác. Trợ lý không thực hiện thay bạn.`, ctx);
       return this.done('REFUSED', `Trợ lý chỉ tra cứu và giải thích, không thể ${write.action} thay bạn. Nếu tài khoản của bạn có quyền, hãy mở màn hình tương ứng để tự thao tác; hệ thống sẽ kiểm tra quyền khi bạn thực hiện.`, ctx);
@@ -121,24 +144,51 @@ export class BasicEngine {
     if (!slug && ctx.matchId) slug = await this.tools.matchSeason(this.session, ctx.matchId) ?? undefined;
     slug ??= remembered.seasonSlug;
     const matchId = ctx.matchId && (!slug || (await this.tools.matchSeason(this.session, ctx.matchId)) === slug) ? ctx.matchId : undefined;
-    if (!slug) return this.askSeason();
+    if (!slug) {
+      if (intentOf(q, false) === 'overview' && !COUNT_TEAMS.test(q) && !OVERVIEW.test(q) && !/\b(giai|mua)\b/.test(q)) return this.suggestions({});
+      return this.askSeason();
+    }
     const season = await this.call('season_info', { seasonSlug: slug });
     if (season.found === false) { this.sources = []; this.links = []; return this.askSeason('Không tìm thấy mùa giải đó trong các giải công khai. '); }
     const context: AssistantContext = { seasonSlug: slug, ...(matchId ? { matchId } : {}) };
     const intent = intentOf(q, !!matchId);
+    const count = COUNT_TEAMS.test(q) && intent !== 'rules' && intent !== 'predict';
+    // “Có bao nhiêu đội thi đấu?” contains a schedule keyword but only asks for the count.
+    const countOnly = intent === 'overview' || intent === 'match' || (intent === 'schedule' && !/\b(va|con|roi)\b|[,?].*\w/.test(q));
+    if (count && countOnly) {
+      return this.done(Number.isInteger(season.teamCount) ? 'ANSWERED' : 'NO_DATA', this.teamCount(season), context);
+    }
+    const draft = await this.seasonAnswer(question, intent, season, context, ctx, remembered, !!named.slug);
+    if (!count) return draft;
+    return { ...draft, text: this.teamCount(season) + '\n' + draft.text,
+      status: draft.status === 'NO_DATA' && Number.isInteger(season.teamCount) ? 'ANSWERED' : draft.status };
+  }
+
+  private async seasonAnswer(question: string, intent: string, season: Row, context: AssistantContext,
+    ctx: AssistantContext, remembered: AssistantContext, namedSeason: boolean): Promise<Draft> {
+    const q = fold(question);
+    const slug = context.seasonSlug!;
+    const matchId = context.matchId;
     const tz = safeZone(season.timezone);
+    if (intent !== 'rules' && intent !== 'predict') {
+      if (TITLE_RACE.test(q)) return this.titleRace(season, context);
+      if (/\b(so sanh|ai manh hon|doi dau)\b/.test(q)) {
+        const named = await this.namedTeams(slug, q);
+        if (named.length === 2 && named.every(t => q.includes(fold(t.name)))) return this.compareTeams(slug, named, context);
+      }
+    }
 
     if (intent === 'scorers') return this.scorers(season, /kien tao/.test(q) ? 'assists' : 'goals', context);
     if (intent === 'rules') return this.rules(season, context, question, matchId);
     if (intent === 'overview') {
-      // A specific question with no other intent may be answered by the published charter text (cited); otherwise the season overview.
+      // Try published charter passages before suggesting examples.
       const own = new Set(terms(`${season.name} ${season.competition ?? ''}`));
       if (terms(question).some(w => !RULE_WORDS.has(w) && !own.has(w))) {
         const d = await this.rules(season, context, question, matchId, true); if (d) return d;
         // P21.07: a specific yes/no question ("giải có dùng VAR không?") with no clause or passage has no basis: say so instead of a generic overview.
         if (/\bco\b.{1,40}\bkhong\b/.test(q)) return this.done('NO_DATA', `Điều lệ và văn bản đã công bố của ${season.name} chưa có thông tin về điều này, nên trợ lý không trả lời được. Bạn có thể hỏi Ban tổ chức của giải.`, context);
       }
-      return this.overview(season, context);
+      return OVERVIEW.test(q) || namedSeason ? this.overview(season, context) : this.suggestions(context);
     }
     if (intent === 'match') return this.matchAnswer(matchId!, context);
     if (intent === 'predict') {
@@ -153,9 +203,15 @@ export class BasicEngine {
       return this.done('ANSWERED', this.formText(await this.call('team_form', { seasonSlug: slug, teamId: team.team.teamId })), { ...context, teamId: team.team.teamId });
     }
     if (intent === 'standings') {
-      const team = await this.teams(slug, q, ctx, remembered, false);
+      const full = FULL_TABLE.test(q);
+      if (!full && BOTTOM.test(q)) return this.standings(season, context, null, 'bottom');
+      if (!full && (LEADER.test(q) || (season.status === 'COMPLETED' && /\bvo dich\b/.test(q)))) {
+        return this.standings(season, context, null, 'leader');
+      }
+      const rank = !full && TEAM_RANK.test(q);
+      const team = await this.teams(slug, q, ctx, remembered, rank);
       if (team.kind === 'clarify') return team.draft;
-      return this.standings(season, context, team.kind === 'one' ? team.team : null);
+      return this.standings(season, context, team.kind === 'one' ? team.team : null, rank ? 'rank' : 'table');
     }
     if (intent === 'tiebreak') {
       const named = await this.namedTeams(slug, q);
@@ -163,7 +219,7 @@ export class BasicEngine {
       const team = await this.teams(slug, q, ctx, remembered, true);
       if (team.kind === 'clarify') return team.draft;
       if (team.kind === 'none') return this.standings(season, context, null);
-      return this.standings(season, { ...context, teamId: team.team.teamId }, team.team, true);
+      return this.standings(season, { ...context, teamId: team.team.teamId }, team.team, 'explain');
     }
     if (intent === 'result' && matchId && !(await this.namedTeams(slug, q)).length) return this.matchAnswer(matchId, context);
     const team = await this.teams(slug, q, ctx, remembered, intent === 'pending');
@@ -249,16 +305,39 @@ export class BasicEngine {
     return this.done('NO_DATA', text, context);
   }
 
-  private async standings(season: Row, context: AssistantContext, team: Row | null, explain = false): Promise<Draft> {
+  private async standings(season: Row, context: AssistantContext, team: Row | null, mode: 'table' | 'explain' | 'leader' | 'bottom' | 'rank' = 'table'): Promise<Draft> {
     const t = await this.call('standings', { seasonSlug: season.seasonSlug });
     const rows = (t.rows ?? []) as Row[];
+    if (mode === 'leader' || mode === 'bottom' || mode === 'rank') {
+      if (rows.every(r => r.played === 0)) return this.done('NO_DATA', `${season.name} chưa có trận nào được tính vào BXH.`, context);
+      if (mode === 'rank' && team) {
+        const row = rows.find(r => r.teamId === team.teamId);
+        if (!row) return this.done('NO_DATA', `${team.name} chưa có trong BXH chính thức.`, context);
+        return this.done('ANSWERED', `${row.team} xếp hạng ${row.rank}${row.group ? ` bảng ${row.group}` : ''} với ${row.points} điểm sau ${row.played} trận.`, context);
+      }
+      if (mode !== 'rank') {
+        if (new Set(rows.map(r => r.group)).size > 1) return this.done('NO_DATA', `${season.name} chưa có bảng xếp hạng chung toàn giải.`, context);
+        const rank = mode === 'leader' ? 1 : Math.max(...rows.map(r => r.rank));
+        const selected = rows.filter(r => r.rank === rank);
+        const first = selected[0];
+        if (!first) return this.done('NO_DATA', `Chưa xác định được đội dẫn đầu ${season.name}.`, context);
+        const names = selected.map(r => r.team).join(', ');
+        const position = mode === 'leader' ? 'dẫn đầu' : 'đứng cuối bảng';
+        const second = mode === 'leader' && selected.length === 1 && rows.find(r => r.rank === 2);
+        const gap = !second ? '' : first.points === second.points
+          ? `, bằng điểm với ${second.team} nhưng xếp trên theo tiêu chí phụ`
+          : `, hơn đội nhì ${second.team} ${first.points - second.points} điểm`;
+        const played = selected.every(r => r.played === first.played) ? ` sau ${first.played} trận` : '';
+        return this.done('ANSWERED', `${names} đang ${selected.length > 1 ? 'đồng ' : ''}${position} ${season.name} với ${first.points} điểm${played}${gap}.`, context);
+      }
+    }
     if (!rows.length) return this.done('NO_DATA', `${season.name} chưa có bảng xếp hạng chính thức (chưa có trận nào được Ban tổ chức duyệt${season.format === 'loại trực tiếp' ? ', hoặc thể thức loại trực tiếp không có BXH' : ''}).`, context);
     const fmt = (r: Row) => `${r.rank}. ${r.team}${r.group ? ` (bảng ${r.group})` : ''} — ${r.points} điểm, ${r.played} trận, hiệu số ${r.goalDifference > 0 ? '+' : ''}${r.goalDifference}${r.tied ? ' (đồng hạng, chưa tách được)' : ''}`;
     let text = `BXH chính thức ${season.name} — bản công bố #${t.publishedRevision}${t.rulesVersion ? `, điều lệ phiên bản ${t.rulesVersion}` : ''}:\n${rows.slice(0, 5).map(fmt).join('\n')}`;
     if (team) {
       const row = rows.find(r => r.teamId === team.teamId);
       text += row ? `\n${team.name}: ${fmt(row)}` : `\n${team.name} chưa có trong BXH chính thức.`;
-      if (row && explain) text += row.decidedByLabel ? `\nThứ hạng của ${team.name} được hệ thống tách theo tiêu chí: ${row.decidedByLabel}.` : '';
+      if (row && mode === 'explain') text += row.decidedByLabel ? `\nThứ hạng của ${team.name} được hệ thống tách theo tiêu chí: ${row.decidedByLabel}.` : '';
     }
     if (t.criteria) text += `\nTiêu chí xếp hạng theo điều lệ: ${(t.criteria as Row[]).map(c => c.label).join(' → ')}.`;
     if (t.playedButNotConfirmed) text += `\nCó ${t.playedButNotConfirmed} trận đã đá nhưng chưa được Ban tổ chức duyệt nên chưa tính vào BXH.`;
@@ -330,6 +409,55 @@ export class BasicEngine {
     const w = await this.call('my_work', {});
     if (w.found === false) { this.links.push({ label: 'Đăng nhập / tài khoản', route: '/dashboard' }); return this.done('NO_DATA', 'Hãy đăng nhập để xem việc cần xử lý của bạn. Trợ lý chỉ thấy việc thuộc vai trò của tài khoản đang đăng nhập.', context); }
     return this.done('ANSWERED', workText(w), context);
+  }
+
+  private suggestions(context: AssistantContext): Draft {
+    return this.done('NO_DATA', 'Mình chưa hiểu rõ câu hỏi. ' + EXAMPLES, context);
+  }
+
+  private teamCount(season: Row): string {
+    return Number.isInteger(season.teamCount) ? `${season.name} có ${season.teamCount} đội.` : 'Chưa có thông tin về số đội tham gia.';
+  }
+
+  private async titleRace(season: Row, context: AssistantContext): Promise<Draft> {
+    const lines = ['Chưa thể dự đoán chắc đội nào sẽ vô địch.'];
+    const seasonSlug = season.seasonSlug;
+    const table = await this.call('standings', { seasonSlug });
+    const rows: Row[] = table.rows ?? [];
+    const leaders = rows.filter(r => r.rank === 1);
+    if (season.format !== 'vòng tròn' || !leaders.length) {
+      lines.push('Chưa có bảng xếp hạng chính thức toàn giải để xác định đội dẫn đầu.');
+      return this.done('NO_DATA', lines.join('\n'), context);
+    }
+    const first = leaders[0];
+    const second = rows.find(r => r.rank === 2);
+    if (leaders.length > 1) {
+      lines.push(`${leaders.map(r => r.team).join(', ')} đồng dẫn đầu BXH chính thức với ${first.points} điểm (chênh lệch 0 điểm).`);
+    } else {
+      const gap = !second ? '' : first.points === second.points ? `, bằng điểm với ${second.team}` : `, hơn ${second.team} ${first.points - second.points} điểm`;
+      lines.push(`${first.team} dẫn đầu BXH chính thức với ${first.points} điểm${gap}.`);
+      const upcoming = await this.call('list_matches', { seasonSlug, team: first.teamId, status: 'upcoming', limit: 1 });
+      if (upcoming.schedulePublished && Number.isInteger(upcoming.totalMatching)) {
+        lines.push(`Theo lịch đã công bố, ${first.team} còn ${upcoming.totalMatching} trận sắp tới.`);
+      }
+    }
+    return this.done('ANSWERED', lines.join('\n'), context);
+  }
+
+  private async compareTeams(seasonSlug: string, teams: Row[], context: AssistantContext): Promise<Draft> {
+    const table = await this.call('standings', { seasonSlug });
+    const rows: Row[] = table.rows ?? [];
+    const lines = ['So sánh theo BXH chính thức và phong độ gần đây (chỉ tính trận đã duyệt)'];
+    for (const team of teams) {
+      const row = rows.find(r => r.teamId === team.teamId);
+      const standing = row
+        ? `hạng ${row.rank}${row.group ? ' bảng ' + row.group : ''}, ${row.points} điểm, hiệu số ${row.goalDifference > 0 ? '+' : ''}${row.goalDifference}`
+        : 'chưa có trong BXH chính thức';
+      const f = await this.call('team_form', { seasonSlug, teamId: team.teamId });
+      const form = f.count ? `${f.count} trận gần nhất có ${f.wins} thắng, ${f.draws} hòa, ${f.losses} thua` : 'chưa có dữ liệu phong độ';
+      lines.push(`• ${team.name} — ${standing}. ${form}.`);
+    }
+    return this.done('ANSWERED', lines.join('\n'), context);
   }
 
   private overview(season: Row, context: AssistantContext): Draft {

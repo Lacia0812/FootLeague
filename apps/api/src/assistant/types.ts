@@ -10,7 +10,7 @@ export const SLUG_RE = /^[a-z0-9][a-z0-9-]{2,79}$/;
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** Routes the client may open: built by the server from validated ids only. */
-export const ROUTE_RE = /^\/(seasons(\/[a-z0-9-]{3,80}(\/standings)?)?|matches\/[0-9a-f-]{36}|dashboard|follows|manage(\/[0-9a-f-]{36}(\/(results|schedule|registrations))?)?|teams|schedule|admin(\/audit)?|lineups\/[0-9a-f-]{36}\/[0-9a-f-]{36})$/;
+export const ROUTE_RE = /^\/(seasons(\/[a-z0-9-]{3,80}(\/standings)?)?|matches\/[0-9a-f-]{36}|venues|dashboard|follows|manage(\/[0-9a-f-]{36}(\/(results|schedule|registrations))?)?|teams|schedule|admin(\/audit)?|lineups\/[0-9a-f-]{36}\/[0-9a-f-]{36})$/;
 
 /** Links: one per route. Sources: one per kind + route (e.g. the rules version cited by two tools). */
 export function dedupe<T extends { route: string; label: string; kind?: string }>(items: T[], max: number): T[] {

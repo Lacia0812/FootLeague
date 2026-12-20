@@ -7,7 +7,7 @@ const http = require('node:http');
 const { randomUUID } = require('node:crypto');
 const { start } = require('./fixture.cjs');
 
-const AI_ENV = ['AI_ASSISTANT_ENABLED', 'AI_PROVIDER', 'AI_MODEL', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GEMINI_BASE_URL', 'AI_TIMEOUT_MS', 'AI_RATE_GUEST', 'AI_EFFORT'];
+const AI_ENV = ['AI_ASSISTANT_ENABLED', 'AI_PROVIDER', 'AI_MODEL', 'AI_FALLBACK_MODELS', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'GEMINI_BASE_URL', 'AI_TIMEOUT_MS', 'AI_RATE_GUEST', 'AI_EFFORT'];
 
 function stub() {
   const bodies = []; const queue = []; let mode = 'ok';
