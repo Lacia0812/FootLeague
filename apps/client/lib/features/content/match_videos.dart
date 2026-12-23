@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_client.dart';
+import '../../shared/ui/ui.dart';
 import '../auth/auth_repository.dart';
 import '../seasons/manage_seasons_page.dart' show apiMessage;
 import 'safe_link.dart';
@@ -90,18 +91,22 @@ class _MatchVideosManagerState extends ConsumerState<MatchVideosManager> {
   });
   Future<void> _remove(Map v) => _guard(() async { await _auth.dio.delete('matches/${widget.matchId}/videos/${v['id']}'); await _load(); });
   @override
-  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    const Divider(), Text('Liên kết video (highlight / toàn trận)', style: Theme.of(context).textTheme.titleMedium),
-    if (_sources.isNotEmpty) Text('Nguồn được phép: ${_sources.join(', ')}. Hệ thống chỉ lưu liên kết, không lưu hay phát video.'),
-    if (_notice != null) Semantics(liveRegion: true, child: Text(_notice!)),
-    for (final v in _videos) ListTile(dense: true, title: Text('${v['label']} (${videoKindLabels[v['kind']] ?? v['kind']})'), subtitle: Text('${v['url']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+  Widget build(BuildContext context) { final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme; return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [IconTile(icon: Icons.smart_display_outlined, color: AppColors.brand, size: 40), const SizedBox(width: Space.md), Expanded(child: Text('Liên kết video (highlight / toàn trận)', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)))]),
+    const SizedBox(height: Space.sm),
+    if (_sources.isNotEmpty) Text('Nguồn được phép: ${_sources.join(', ')}. Hệ thống chỉ lưu liên kết, không lưu hay phát video.', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+    if (_notice != null) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Semantics(liveRegion: true, child: Text(_notice!))),
+    for (final v in _videos) ListTile(contentPadding: EdgeInsets.zero, dense: true, title: Text('${v['label']} (${videoKindLabels[v['kind']] ?? v['kind']})'), subtitle: Text('${v['url']}', maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: IconButton(tooltip: 'Gỡ liên kết', icon: const Icon(Icons.delete_outline), onPressed: _busy ? null : () => _remove(v))),
-    if (_videos.isEmpty) const Text('Chưa có video'),
-    TextField(controller: _url, decoration: const InputDecoration(labelText: 'Liên kết video (https)'), keyboardType: TextInputType.url),
-    TextField(controller: _label, decoration: const InputDecoration(labelText: 'Nhãn hiển thị (tùy chọn)')),
-    Row(children: [
+    if (_videos.isEmpty) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text('Chưa có video', style: t.bodyMedium)),
+    const SizedBox(height: Space.md),
+    TextField(controller: _url, decoration: const InputDecoration(labelText: 'Liên kết video (https)', prefixIcon: Icon(Icons.link)), keyboardType: TextInputType.url),
+    const SizedBox(height: Space.md),
+    TextField(controller: _label, decoration: const InputDecoration(labelText: 'Nhãn hiển thị (tùy chọn)', prefixIcon: Icon(Icons.label_outline))),
+    const SizedBox(height: Space.md),
+    Wrap(spacing: Space.md, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
       DropdownButton<String>(value: _kind, items: [for (final e in videoKindLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))], onChanged: (v) => setState(() { _kind = v!; })),
-      const SizedBox(width: 12), FilledButton(onPressed: _busy ? null : _add, child: const Text('Gắn liên kết')),
+      FilledButton.icon(onPressed: _busy ? null : _add, icon: const Icon(Icons.add_link), label: const Text('Gắn liên kết')),
     ]),
-  ]);
+  ]); }
 }

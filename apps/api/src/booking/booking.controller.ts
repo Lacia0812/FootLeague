@@ -41,6 +41,8 @@ export class BookingsController {
   @Post(':id/complete') async complete(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); live(res); return this.booking.complete(await this.who(req), id, b ?? {}, rid(res)); }
   @Post(':id/no-show') async noShow(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); live(res); return this.booking.noShow(await this.who(req), id, b ?? {}, rid(res)); }
   @Post(':id/payments') async pay(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(201); live(res); return this.booking.recordPayment(await this.who(req), id, b ?? {}, req.header('idempotency-key'), rid(res)); }
+  @Post(':id/transfer-report') async reportTransfer(@Param('id') id: string, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); live(res); return this.booking.reportTransfer(await this.who(req), id, rid(res)); }
+  @Post(':id/transfer-report/decline') async declineTransfer(@Param('id') id: string, @Body() b: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) { res.status(200); live(res); return this.booking.declineTransfer(await this.who(req), id, b ?? {}, rid(res)); }
 }
 
 @ApiTags('Venue operations (owner/staff)') @ApiBearerAuth()

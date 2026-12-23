@@ -272,18 +272,22 @@ class _SchedulePageState extends ConsumerState<SchedulePage> with ApiPage {
         if (busy) const LinearProgressIndicator(),
         if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: Theme.of(context).colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(12)), child: Text(notice!)))),
         const SizedBox(height: Space.sm),
-        Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.event_note_outlined, color: Theme.of(context).colorScheme.primary), const SizedBox(width: Space.md),
-          Expanded(child: Semantics(container: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Cấu hình xếp lịch', style: Theme.of(context).textTheme.titleSmall),
-            Text(scheduleConfigSummary(_calendar), key: ValueKey('cal-${_calendar.hashCode}')),
-          ]))),
-          OutlinedButton(onPressed: busy ? null : () async {
+        Builder(builder: (context) {
+          final edit = OutlinedButton(onPressed: busy ? null : () async {
             final r = await editScheduleConfig(context, _calendar, _matchMinutes);
             if (r == null) return;
             await _act(() async { await auth.dio.put('seasons/${widget.seasonId}/schedule-config', data: r); }, r['config'] == null ? 'Đã về cấu hình mặc định.' : 'Đã lưu cấu hình xếp lịch. Bấm "Xếp tự động" hoặc "Tối ưu" để áp dụng cho bản nháp.');
-          }, child: Text(_calendar == null ? 'Thiết lập' : 'Sửa cấu hình')),
-        ]))),
+          },child: Text(_calendar == null ? 'Thiết lập' : 'Sửa cấu hình'));
+          final info = Expanded(child: Semantics(container: true, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Cấu hình xếp lịch', style: Theme.of(context).textTheme.titleSmall),
+            Text(scheduleConfigSummary(_calendar), key: ValueKey('cal-${_calendar.hashCode}')),
+          ])));
+          final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact; // the button goes under the text so the summary keeps the full width
+          return Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [IconTile(icon: Icons.event_note_outlined, color: AppColors.brand, size: 40), const SizedBox(width: Space.md), info, if (!phone) ...[const SizedBox(width: Space.md), edit]]),
+            if (phone) Padding(padding: const EdgeInsets.only(top: Space.md), child: edit),
+          ])));
+        }),
         const SizedBox(height: Space.sm),
         Card(child: ExpansionTile(shape: const Border(), leading: const Icon(Icons.stadium_outlined), childrenPadding: const EdgeInsets.fromLTRB(Space.lg, 0, Space.lg, Space.lg), expandedCrossAxisAlignment: CrossAxisAlignment.start, title: Text('Sân (${_venues.fold<int>(0, (n, v) => n + (v['pitches'] as List).length)}) và tổ trọng tài (${_crews.length})'), children: [
           for (final v in _venues) Text('${v['name']}: ${(v['pitches'] as List).cast<Map>().map((p) => p['status'] == 'ACTIVE' ? p['name'] : '${p['name']} (ngưng)').join(', ')}'),

@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/realtime/providers.dart';
+import '../booking/booking_models.dart' show formatVnd;
 import '../competition/fixtures_tab.dart' show DayCard, dayTitle;
 import '../teams/teams_pages.dart' show ApiPage;
 
 const _kinds = {'RESULT_CONFIRMED': 'Kết quả chính thức', 'MATCH_STARTED': 'Trận đã bắt đầu', 'NEWS_PUBLISHED': 'Tin mới', 'MATCH_POSTPONED': 'Trận bị hoãn'};
 const _registrationStatus = {'APPROVED': 'Hồ sơ đăng ký được duyệt', 'REJECTED': 'Hồ sơ đăng ký bị từ chối', 'NEEDS_UPDATE': 'Hồ sơ đăng ký cần bổ sung'};
+String _money(Map p) => p['amount'] is num ? formatVnd(p['amount'] as num) : 'tiền';
 String notificationTitle(Map n) {
   final p = (n['payload'] as Map?) ?? const {};
   switch (n['eventType']) {
@@ -20,7 +22,10 @@ String notificationTitle(Map n) {
     case 'ORGANIZER_REQUEST_REJECTED': return 'Yêu cầu làm Ban tổ chức bị từ chối: ${p['orgName'] ?? ''} (${p['reason'] ?? ''})';
     case 'BOOKING_REQUESTED': return 'Yêu cầu đặt sân mới ${p['code'] ?? ''}: ${p['venueName'] ?? ''} ${_when(p)}';
     case 'BOOKING_SERIES_REQUESTED': return 'Yêu cầu đặt cố định ${p['weeks'] ?? ''} tuần (${p['sessions'] ?? ''} buổi): ${p['venueName'] ?? ''}${p['autoConfirmed'] == true ? ' — đã tự động xác nhận' : ''}';
-    case 'BOOKING_CONFIRMED': return 'Chủ sân đã xác nhận ${p['code'] ?? ''}: ${p['venueName'] ?? ''} ${_when(p)}. Thanh toán tại sân.';
+    case 'BOOKING_CONFIRMED': return 'Chủ sân đã xác nhận ${p['code'] ?? ''}: ${p['venueName'] ?? ''} ${_when(p)}. Mở lượt đặt để xem cách thanh toán.';
+    case 'BOOKING_TRANSFER_REPORTED': return 'Khách báo đã chuyển ${_money(p)} cho ${p['code'] ?? ''}: ${p['venueName'] ?? ''}. Kiểm tra tài khoản rồi xác nhận.';
+    case 'BOOKING_TRANSFER_CONFIRMED': return 'Sân đã nhận ${_money(p)} cho ${p['code'] ?? ''}: ${p['venueName'] ?? ''}';
+    case 'BOOKING_TRANSFER_DECLINED': return 'Sân chưa thấy tiền chuyển khoản của ${p['code'] ?? ''}: ${p['venueName'] ?? ''}${_why(p)}';
     case 'BOOKING_REJECTED': return 'Chủ sân từ chối ${p['code'] ?? ''}: ${p['venueName'] ?? ''}${_why(p)}';
     case 'BOOKING_CANCELLED': return 'Lượt đặt ${p['code'] ?? ''} bị hủy: ${p['venueName'] ?? ''}${_why(p)}';
     case 'BOOKING_CANCELLED_BY_CUSTOMER': return 'Khách hủy ${p['code'] ?? ''}: ${p['venueName'] ?? ''} ${_when(p)}${_why(p)}';

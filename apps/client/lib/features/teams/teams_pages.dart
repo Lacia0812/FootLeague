@@ -56,9 +56,9 @@ class _TeamsPageState extends ConsumerState<TeamsPage> with ApiPage {
         SectionHeader('Đội bạn quản lý', subtitle: _teams.isEmpty ? null : '${_teams.length} đội'),
         if (!busy && _teams.isEmpty) const Card(child: EmptyState(keeper: true, icon: Icons.shield_outlined, message: 'Bạn chưa quản lý đội nào.')),
         CardGrid(children: [
-          for (final tm in _teams.cast<Map>()) Card(child: ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
-            leading: TeamCrest(name: tm['name'] as String, size: 44), title: Text(tm['name'] as String, style: t.titleMedium),
-            subtitle: Text(tm['locality'] as String? ?? ''), trailing: const Icon(Icons.chevron_right), onTap: () => context.go('/teams/${tm['id']}'))),
+          for (final tm in _teams.cast<Map>()) Lift(child: Card(clipBehavior: Clip.antiAlias, child: Semantics(button: true, label: '${tm['name']}', child: InkWell(onTap: () => context.go('/teams/${tm['id']}'), child: CoverStrip(
+            name: '${tm['name']}', title: '${tm['name']}', subtitle: tm['locality'] as String? ?? 'Hồ sơ đội', trailing: const Icon(Icons.chevron_right, color: Colors.white),
+            crest: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: TeamCrest(name: '${tm['name']}', size: 48))))))),
         ]),
         if (_registrations.isNotEmpty) ...[
           const SectionHeader('Hồ sơ đăng ký'),

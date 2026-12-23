@@ -1,3 +1,4 @@
+import { bankName, transferContent, vietQrPayload } from './vietqr';
 import { Injectable } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { PoolClient } from 'pg';
@@ -12,7 +13,7 @@ export const HOLD_MINUTES = 10;
 export const MAX_ADVANCE_DAYS = 180;
 export const MAX_DURATION_MINUTES = 240;
 export const MAX_ACTIVE_HOLDS = 5;
-export const DEMO_LABEL = 'DỮ LIỆU DEMO: ghi nhận thủ công/mô phỏng, không có cổng thanh toán thật';
+export const DEMO_LABEL = 'DỮ LIỆU DEMO: trả tại quầy hoặc VietQR, sân tự kiểm tra và ghi nhận; không có cổng thanh toán tự đối soát';
 
 export const invalid = (field: string, message: string, code = 'INVALID_INPUT') => new AuthError(code, 'Check the highlighted fields', 422, { [field]: [message] });
 export const conflict = (code: string, message: string, extra: Record<string, unknown> = {}) => new AuthError(code, message, 409, {}, extra);
@@ -97,6 +98,18 @@ export function parsePolicy(value: unknown): CancellationPolicy {
 export type Access = { owner: boolean; venueRole: boolean };
 
 /** Shared building blocks: venue-scoped access, price rules, slot availability computed from the live ledger (never cached) and booking presentation. */
+/** What the booking owes: a cancelled one only its charge; never-confirmed ones nothing. */
+export const amountDue = (b: Row) => b.status === 'CANCELLED' ? Number(b.cancellation_charge ?? 0) : ['EXPIRED', 'REJECTED'].includes(b.status) ? 0 : Number(b.total_amount);
+const paymentSummary = (b: Row, paid: number) => ({ netPaid: paid, outstanding: Math.max(0, amountDue(b) - paid), refundDue: Math.max(0, paid - amountDue(b)), label: DEMO_LABEL });
+/** P23.05: transfer details for what is still owed, once the venue has accepted the booking. Null = pay at the counter only. */
+export const QR_STATUSES = ['CONFIRMED', 'COMPLETED', 'NO_SHOW'];
+export function vietQrOf(b: Row, outstanding: number) {
+  if (!b.bank_bin || !QR_STATUSES.includes(b.status) || outstanding <= 0) return null;
+  const content = transferContent(b.code);
+  return { bankName: bankName(b.bank_bin), accountNumber: b.bank_account_number, accountName: b.bank_account_name, amount: outstanding, content,
+    payload: vietQrPayload({ bin: b.bank_bin, accountNumber: b.bank_account_number, amount: outstanding, content }) };
+}
+
 @Injectable()
 export class BookingSupport {
   constructor(readonly store: AuthStore) {}
@@ -176,7 +189,7 @@ export class BookingSupport {
 
   /** Booking row + venue/pitch context. `stale` is evaluated by the database clock. */
   async load(c: Q, id: string, lock = false): Promise<Row | null> {
-    return (await c.query(`SELECT b.*,(b.status IN ('HELD','REQUESTED') AND b.expires_at<=clock_timestamp()) AS stale,v.name AS venue_name,v.timezone,v.organization_id,p.name AS pitch_name
+    return (await c.query(`SELECT b.*,(b.status IN ('HELD','REQUESTED') AND b.expires_at<=clock_timestamp()) AS stale,v.name AS venue_name,v.timezone,v.organization_id,v.bank_bin,v.bank_account_number,v.bank_account_name,p.name AS pitch_name
       FROM bookings b JOIN venues v ON v.id=b.venue_id JOIN pitches p ON p.id=b.pitch_id WHERE b.id=$1${lock ? ' FOR UPDATE OF b' : ''}`, [id])).rows[0] ?? null;
   }
 
@@ -191,6 +204,7 @@ export class BookingSupport {
       cancellationCharge: b.cancellation_charge === null ? null : Number(b.cancellation_charge), closeReason: b.close_reason, version: b.version, createdAt: b.created_at,
       seriesId: b.series_id ?? null, contactName: b.contact_name, contactPhone: full ? b.contact_phone : maskPhone(b.contact_phone), contactMasked: !full, note: full ? b.note : null,
       policy: { version: b.policy_version, ...b.policy_snapshot },
+      transferReport: b.transfer_reported_at ? { at: b.transfer_reported_at, amount: Number(b.transfer_reported_amount) } : null,
     };
     // P22.03: what cancelling / changing the time would cost the customer right now (same rules the cancel/reschedule calls apply).
     if (detail && viewer === 'CUSTOMER' && ['HELD', 'REQUESTED', 'CONFIRMED'].includes(status) && new Date(b.starts_at).getTime() > Date.now()) {
@@ -203,7 +217,7 @@ export class BookingSupport {
     }
     if (!detail && viewer === 'VENUE') { // P22.04: the collection tab needs what is still to be collected at the venue
       const paid = Number((await c.query("SELECT COALESCE(sum(CASE WHEN kind='REFUND' THEN -amount ELSE amount END),0) AS n FROM manual_payment_records WHERE booking_id=$1", [b.id])).rows[0].n);
-      out.paymentSummary = { netPaid: paid, outstanding: Math.max(0, Number(b.total_amount) - paid), label: DEMO_LABEL };
+      out.paymentSummary = paymentSummary(b, paid);
     }
     if (detail) {
       out.history = (await c.query('SELECT from_status,to_status,actor_role,reason,metadata,created_at FROM booking_status_history WHERE booking_id=$1 ORDER BY created_at,id', [b.id])).rows
@@ -211,7 +225,8 @@ export class BookingSupport {
       const pay = (await c.query('SELECT id,kind,amount,method,note,is_demo,created_at FROM manual_payment_records WHERE booking_id=$1 ORDER BY created_at,id', [b.id])).rows;
       const paid = pay.reduce((s, p) => s + (p.kind === 'REFUND' ? -Number(p.amount) : Number(p.amount)), 0);
       out.payments = pay.map(p => ({ id: p.id, kind: p.kind, amount: Number(p.amount), method: p.method, note: p.note, demo: p.is_demo, at: p.created_at }));
-      out.paymentSummary = { netPaid: paid, outstanding: Math.max(0, Number(b.total_amount) - paid), label: DEMO_LABEL };
+      out.paymentSummary = paymentSummary(b, paid);
+      out.acceptsVietQr = !!b.bank_bin; out.vietQr = vietQrOf(b, out.paymentSummary.outstanding);
     }
     return out;
   }

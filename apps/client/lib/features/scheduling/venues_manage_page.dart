@@ -154,18 +154,14 @@ class _VenuesManagePageState extends ConsumerState<VenuesManagePage> with ApiPag
     final active = pitches.any((p) => p['status'] == 'ACTIVE');
     final used = pitches.any((p) => p['inUse'] == true);
     final info = [if (v['address'] != null) v['address'], if (v['area'] != null) v['area'], if (v['contactPhone'] != null) 'ĐT ${v['contactPhone']}'].join(' · ');
-    return Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Semantics(container: true, child: Row(children: [
-        Icon(Icons.stadium_outlined, color: c.primary), const SizedBox(width: Space.sm),
-        Expanded(child: Text('${v['name']}', style: t.titleMedium)),
-        StatusBadge(active ? 'Đang hoạt động' : 'Ngưng hoạt động', key: ValueKey('${v['id']}-$active'), tone: active ? BadgeTone.success : BadgeTone.neutral),
-      ])),
-      if (info.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text(info, style: t.bodySmall?.copyWith(color: c.onSurfaceVariant))),
-      const SizedBox(height: Space.sm),
+    final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact;
+    return Padding(padding: const EdgeInsets.only(bottom: Space.md), child: BannerCard(closed: !active, crest: TeamCrest(name: '${v['name']}', size: phone ? 52 : 60), title: '${v['name']}', subtitle: info,
+      chips: [StatusBadge(active ? 'Đang hoạt động' : 'Ngưng hoạt động', key: ValueKey('${v['id']}-$active'), tone: active ? BadgeTone.success : BadgeTone.neutral), HeroChip('${pitches.length} sân con', icon: Icons.grid_view)],
+      below: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final p in pitches) Container(margin: const EdgeInsets.only(bottom: Space.xs), decoration: BoxDecoration(color: c.surfaceContainerHighest.withValues(alpha: .35), borderRadius: BorderRadius.circular(12)), child: ListTile(contentPadding: const EdgeInsets.only(left: Space.md, right: Space.xs),
         leading: IconTile(icon: Icons.grass, color: p['status'] == 'ACTIVE' ? AppColors.accentFor('pitch') : c.outline, size: 38),
         title: Text('${p['name']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-        subtitle: Text([p['status'] == 'ACTIVE' ? 'Hoạt động' : 'Ngưng', if (p['inUse'] == true) 'đã có lịch sử sử dụng'].join(' · ')),
+        subtitle: Text([p['status'] == 'ACTIVE' ? 'Hoạt động' : 'Ngưng', if (p['inUse'] == true) phone ? 'đã dùng' : 'đã có lịch sử sử dụng'].join(' · ')),
         trailing: Wrap(spacing: 0, children: [
           IconButton(tooltip: 'Đổi tên ${p['name']}', onPressed: busy ? null : () => _renamePitch(p), icon: const Icon(Icons.edit_outlined)),
           IconButton(tooltip: p['status'] == 'ACTIVE' ? 'Ngưng ${p['name']}' : 'Mở lại ${p['name']}', onPressed: busy ? null : () => _pitchStatus(p, p['status'] != 'ACTIVE'),
@@ -180,6 +176,6 @@ class _VenuesManagePageState extends ConsumerState<VenuesManagePage> with ApiPag
         if (!used) TextButton.icon(style: TextButton.styleFrom(foregroundColor: c.error), onPressed: busy ? null : () => _deleteVenue(v), icon: const Icon(Icons.delete_outline), label: const Text('Xóa sân')),
         if (booking) FilledButton.tonalIcon(onPressed: () => context.go('/manage/rental?venue=${v['id']}'), icon: const Icon(Icons.storefront_outlined), label: const Text('Cho thuê sân')),
       ]),
-    ]))));
+    ])));
   }
 }

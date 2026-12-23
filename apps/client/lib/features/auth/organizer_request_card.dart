@@ -27,13 +27,15 @@ class _OrganizerRequestCardState extends ConsumerState<OrganizerRequestCard> {
   bool _reloadedRoles = false;
 
   @override
-  void initState() { super.initState(); Future.microtask(() => _run(_load)); }
+  // A lazy list may drop the card before this runs.
+  void initState() { super.initState(); Future.microtask(() { if (mounted) _run(_load); }); }
   @override
   void dispose() { _org.dispose(); _reason.dispose(); super.dispose(); }
 
   Dio get _dio => ref.read(authRepositoryProvider).dio;
   Future<void> _load() async {
     _requests = ((await _dio.get('me/organizer-requests')).data as List).cast<Map>();
+    if (!mounted) return;
     // Approved since the roles were loaded → reload them once so "Quản lý mùa giải" appears without signing in again.
     if (!widget.isOrganizer && !_reloadedRoles && _requests.isNotEmpty && _requests.first['status'] == 'APPROVED') { _reloadedRoles = true; await widget.onApproved?.call(); }
   }

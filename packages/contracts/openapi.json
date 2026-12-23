@@ -5355,6 +5355,62 @@
         ]
       }
     },
+    "/api/v1/bookings/{id}/transfer-report": {
+      "post": {
+        "operationId": "BookingsController_reportTransfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Venue booking (customer and venue)"
+        ]
+      }
+    },
+    "/api/v1/bookings/{id}/transfer-report/decline": {
+      "post": {
+        "operationId": "BookingsController_declineTransfer",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Venue booking (customer and venue)"
+        ]
+      }
+    },
     "/api/v1/venue-ops/venues": {
       "get": {
         "operationId": "VenueOpsController_venues",

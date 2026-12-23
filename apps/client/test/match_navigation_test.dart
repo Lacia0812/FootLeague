@@ -75,4 +75,28 @@ void main() {
     socket.dispose(); dio.close();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('before kick-off the scoreboard shows the published time and pitch, not 0 – 0', (tester) async {
+    final kick = DateTime(2026, 12, 26, 15).toUtc().toIso8601String();
+    Future<void> show(Map<String, dynamic> extra) async {
+      final dio = Dio(BaseOptions(baseUrl: 'http://localhost/api/v1/'))..httpClientAdapter = _Fixed({...snapshot('x'), 'phase': 'NOT_STARTED', ...extra});
+      await tester.pumpWidget(ProviderScope(key: UniqueKey(), overrides: [apiClientProvider.overrideWithValue(dio), liveSyncProvider.overrideWithValue(_Socket())], child: const MaterialApp(home: PublicMatchPage(matchId: 'first'))));
+      for (var i = 0; i < 6; i++) { await tester.pump(const Duration(milliseconds: 300)); }
+    }
+    await show({'status': 'SCHEDULED', 'startedAt': null, 'scheduledAt': kick, 'place': 'Sân 1 · Sân bóng Phú Lợi'});
+    expect(find.text('15:00'), findsOneWidget); expect(find.text('26/12'), findsOneWidget); expect(find.text('Sân 1 · Sân bóng Phú Lợi'), findsOneWidget); expect(find.textContaining('Tỷ số trực tiếp là tạm thời'), findsNothing);
+    await show({'status': 'SCHEDULED', 'startedAt': null, 'scheduledAt': null, 'place': null});
+    expect(find.text('VS'), findsOneWidget, reason: 'no published schedule yet');
+    await tester.pumpWidget(const SizedBox()); await tester.pump(const Duration(seconds: 1));
+  });
+}
+
+class _Fixed implements HttpClientAdapter {
+  _Fixed(this.live);
+  final Map<String, dynamic> live;
+  @override
+  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? stream, Future<void>? cancel) async =>
+    ResponseBody.fromString(jsonEncode(options.path.endsWith('/live') ? live : {'available': false, 'videos': []}), 200, headers: {Headers.contentTypeHeader: ['application/json']});
+  @override
+  void close({bool force = false}) {}
 }

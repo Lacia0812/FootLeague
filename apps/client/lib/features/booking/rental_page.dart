@@ -9,6 +9,7 @@ import '../teams/teams_pages.dart' show ApiPage;
 import 'booking_models.dart';
 import 'bookings_pages.dart' show bookingTone;
 import 'venues_pages.dart' show dayChipLabel, minuteLabel;
+import 'vietqr_card.dart';
 
 const rentalTabs = {'queue': 'Chờ xác nhận', 'calendar': 'Lịch sân', 'collect': 'Thu tiền', 'report': 'Báo cáo', 'settings': 'Cài đặt'};
 const _days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -27,7 +28,7 @@ class RentalPage extends ConsumerStatefulWidget {
 }
 
 class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
-  List<Map> _venues = [], _requests = [], _bookings = [], _occupancy = [], _collect = [], _rules = [], _staff = [];
+  List<Map> _venues = [], _requests = [], _bookings = [], _occupancy = [], _collect = [], _rules = [], _staff = [], _transfers = [], _banks = [];
   String? _venueId, _done;
   late String _tab = rentalTabs.containsKey(widget.tab) ? widget.tab! : 'queue';
   String _date = today();
@@ -42,16 +43,20 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
   void initState() { super.initState(); Future.microtask(() => run(_loadVenues)); }
 
   Future<void> _loadVenues() async {
-    _venues = (((await auth.dio.get('venue-ops/venues')).data as Map)['venues'] as List).cast<Map>();
+    final data = (await auth.dio.get('venue-ops/venues')).data as Map;
+    _venues = (data['venues'] as List).cast<Map>(); _banks = ((data['banks'] as List?) ?? const []).cast<Map>();
     _venueId = _venues.any((v) => v['id'] == (_venueId ?? widget.venueId)) ? (_venueId ?? widget.venueId) : _venues.firstOrNull?['id'] as String?;
     await _loadTab();
   }
 
   Future<void> _loadTab() async {
     final id = _venueId; if (id == null) return;
+    if (_tab == 'queue' || _tab == 'collect') { // P23.05: both lists come together, so the "Thu tiền" chip can show how many transfers wait
+      final r = (await auth.dio.get('venue-ops/requests')).data as Map;
+      List<Map> mine(String key) => ((r[key] as List?) ?? const []).cast<Map>().where((b) => b['venueId'] == id).toList();
+      _requests = mine('bookings'); _transfers = mine('transfers');
+    }
     switch (_tab) {
-      case 'queue':
-        _requests = (((await auth.dio.get('venue-ops/requests')).data as Map)['bookings'] as List).cast<Map>().where((b) => b['venueId'] == id).toList();
       case 'calendar':
         final r = (await auth.dio.get('venue-ops/venues/$id/calendar', queryParameters: {'date': _date, 'days': _week ? 7 : 1})).data as Map;
         _bookings = (r['bookings'] as List).cast<Map>(); _occupancy = (r['occupancy'] as List).cast<Map>();
@@ -107,22 +112,23 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
           else OutlinedButton.icon(onPressed: () => context.go('/manage/venues'), icon: const Icon(Icons.stadium_outlined), label: const Text('Sân của tôi')),
       ]),
       body: PageBody(maxWidth: 1200, children: [
-      Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Text('Xác nhận yêu cầu, xem lịch sân, ghi nhận tiền thu tại sân. ${v == null ? '' : _owner ? 'Bạn là chủ sân.' : 'Bạn là nhân viên sân (không sửa giá/cài đặt).'}', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
+      Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Text('Xác nhận yêu cầu, xem lịch sân, ghi nhận tiền thu. ${v == null ? '' : _owner ? 'Bạn là chủ sân.' : 'Bạn là nhân viên sân (không sửa giá/cài đặt).'}', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
       if (busy) const LinearProgressIndicator(),
       if (!busy && _venues.isEmpty) const Card(child: EmptyState(icon: Icons.storefront_outlined, message: 'Tài khoản này chưa quản lý sân nào. Tạo sân ở "Sân của tôi" (BTC) hoặc nhờ chủ sân thêm bạn làm nhân viên.')),
       if (v != null) ...[
-        Card(child: Padding(padding: const EdgeInsets.all(Space.md), child: Wrap(spacing: Space.md, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (_venues.length > 1) SizedBox(width: 320, child: DropdownButtonFormField<String>(initialValue: _venueId, isExpanded: true, decoration: const InputDecoration(labelText: 'Sân'),
+        BannerCard(crest: TeamCrest(name: '${v['name']}', size: phone ? 52 : 64), title: '${v['name']}', subtitle: _owner ? 'Bạn là chủ sân' : 'Bạn là nhân viên sân',
+          chips: [
+            HeroChip(v['bookingEnabled'] == true ? 'Đang cho thuê' : 'Chưa cho thuê', icon: Icons.storefront_outlined),
+            HeroChip(v['autoConfirm'] == true ? 'Tự động xác nhận' : 'Duyệt tay', icon: Icons.how_to_reg_outlined),
+            if (v['acceptsVietQr'] == true) const HeroChip('Nhận VietQR', icon: Icons.qr_code_2),
+          ],
+          actions: [if (v['bookingEnabled'] == true) OutlinedButton.icon(style: heroOutlinedStyle(), onPressed: () => context.go('/venues/${v['id']}'), icon: const Icon(Icons.open_in_new), label: const Text('Trang khách xem'))],
+          below: _venues.length < 2 ? null : DropdownButtonFormField<String>(initialValue: _venueId, isExpanded: true, decoration: const InputDecoration(labelText: 'Sân'),
             items: [for (final x in _venues) DropdownMenuItem(value: x['id'] as String, child: Text('${x['name']}', overflow: TextOverflow.ellipsis))],
-            onChanged: busy ? null : (x) { setState(() { _venueId = x; _done = null; }); run(_loadTab); }))
-          else Text('${v['name']}', style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-          StatusBadge(v['bookingEnabled'] == true ? 'Đang cho thuê' : 'Chưa cho thuê', tone: v['bookingEnabled'] == true ? BadgeTone.success : BadgeTone.neutral, icon: Icons.storefront_outlined),
-          StatusBadge(v['autoConfirm'] == true ? 'Tự động xác nhận' : 'Duyệt tay', tone: BadgeTone.info),
-          if (v['bookingEnabled'] == true) TextButton.icon(onPressed: () => context.go('/venues/${v['id']}'), icon: const Icon(Icons.open_in_new), label: const Text('Trang khách xem')),
-        ]))),
-        const SizedBox(height: Space.sm),
+            onChanged: busy ? null : (x) { setState(() { _venueId = x; _done = null; }); run(_loadTab); })),
+        const SizedBox(height: Space.md),
         Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
-          for (final e in rentalTabs.entries) if (e.key != 'settings' || _owner) ChoiceChip(label: Text(e.value), selected: _tab == e.key, onSelected: busy ? null : (_) => _go(e.key)),
+          for (final e in rentalTabs.entries) if (e.key != 'settings' || _owner) ChoiceChip(showCheckmark: false, avatar: Icon(const {'queue': Icons.inbox_outlined, 'calendar': Icons.calendar_month_outlined, 'collect': Icons.payments_outlined, 'report': Icons.bar_chart, 'settings': Icons.tune}[e.key], size: 18), label: Text(e.key == 'collect' && _transfers.isNotEmpty ? '${e.value} (${_transfers.length})' : e.value), selected: _tab == e.key, onSelected: busy ? null : (_) => _go(e.key)),
         ]),
         if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(notice!, style: TextStyle(color: c.error)))),
         if (notice == null && _done != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(_done!))),
@@ -235,14 +241,26 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text(demoNotice),
       const SizedBox(height: Space.sm),
+      if (_transfers.isNotEmpty) ...[
+        const SectionHeader('Khách báo đã chuyển khoản'),
+        for (final b in _transfers) Card(child: Padding(padding: const EdgeInsets.all(Space.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${b['pitchName']} · ${rangeLabel(b['startsAt'] as String, b['endsAt'] as String)} · ${b['contactName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: Space.sm),
+          TransferClaim(booking: b, busy: busy,
+            onReceived: () async { if (await confirmTransfer(context, b) && mounted) await _act(() => recordTransfer(auth.dio, b), 'Đã ghi nhận ${formatVnd(b['transferReport']['amount'] as num)} qua VietQR (${b['code']}).'); },
+            onMissing: () async { final r = await _reason('Chưa thấy tiền của ${b['code']}?', detail: 'Khách sẽ thấy lý do này và có thể báo lại.', action: 'Báo khách'); if (r != null) await _act(() => auth.dio.post('bookings/${b['id']}/transfer-report/decline', data: {'reason': r}), 'Đã báo khách kiểm tra lại (${b['code']}).'); }),
+          TextButton(onPressed: () => context.go('/bookings/${b['id']}'), child: const Text('Chi tiết')),
+        ]))),
+        const SectionHeader('Cần thu tại quầy'),
+      ],
       if (!busy && _collect.isEmpty) const Card(child: EmptyState(icon: Icons.payments_outlined, message: 'Không có lượt nào cần thu hoặc chốt trong 7 ngày qua và hôm nay.')),
-      for (final b in _collect) Card(child: Padding(padding: const EdgeInsets.all(Space.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final b in _collect.where((b) => b['transferReport'] == null)) Card(child: Padding(padding: const EdgeInsets.all(Space.md), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('${b['pitchName']} · ${rangeLabel(b['startsAt'] as String, b['endsAt'] as String)} · ${b['contactName']}', style: const TextStyle(fontWeight: FontWeight.w700)),
         Text('${bookingStatusLabels[b['status']] ?? b['status']} · tổng ${formatVnd(b['totalAmount'] as num)} · đã thu ${formatVnd((b['paymentSummary']?['netPaid'] as num?) ?? 0)} · còn ${formatVnd((b['paymentSummary']?['outstanding'] as num?) ?? 0)}'),
         const SizedBox(height: Space.xs),
         Wrap(spacing: Space.sm, runSpacing: Space.xs, children: [
           if (((b['paymentSummary']?['outstanding'] as num?) ?? 0) > 0) FilledButton.icon(onPressed: busy ? null : () => _act(() => auth.dio.post('bookings/${b['id']}/payments',
-            data: {'kind': 'PAYMENT', 'amount': b['paymentSummary']['outstanding'], 'method': 'CASH', 'note': 'Thu tại sân'}, options: Options(headers: {'Idempotency-Key': newIdempotencyKey()})), 'Đã ghi nhận thu ${formatVnd(b['paymentSummary']['outstanding'] as num)} (${b['code']}).'),
+            data: {'kind': 'PAYMENT', 'amount': b['paymentSummary']['outstanding'], 'method': 'CASH', 'note': 'Thu tại quầy'}, options: Options(headers: {'Idempotency-Key': newIdempotencyKey()})), 'Đã ghi nhận thu ${formatVnd(b['paymentSummary']['outstanding'] as num)} (${b['code']}).'),
             icon: const Icon(Icons.payments_outlined), label: Text('Đã thu ${formatVnd(b['paymentSummary']['outstanding'] as num)}')),
           if (b['status'] == 'CONFIRMED' && DateTime.parse(b['startsAt'] as String).isBefore(now)) ...[
             OutlinedButton.icon(onPressed: busy ? null : () => _act(() => _post(b, 'complete'), 'Đã hoàn thành ${b['code']}.'), icon: const Icon(Icons.task_alt), label: const Text('Hoàn thành')),
@@ -348,6 +366,15 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
           for (final l in (_quote!['lines'] as List).cast<Map>()) Text('• ${hhmm(DateTime.parse(l['startsAt'] as String))}–${hhmm(DateTime.parse(l['endsAt'] as String))} ${l['ruleName']} (${formatVnd(l['unitPricePerHour'] as num)}/giờ) = ${formatVnd(l['amount'] as num)}'),
         ],
       ]),
+      box('Nhận tiền', [
+        const Text('Tại quầy: luôn bật. Nhân viên thu rồi bấm ghi nhận.'),
+        const SizedBox(height: Space.xs),
+        if (v['bankAccount'] is Map) ...[
+          Text('VietQR: ${v['bankAccount']['bankName']} · ${v['bankAccount']['accountNumber']}', style: const TextStyle(fontWeight: FontWeight.w700)), Text('${v['bankAccount']['accountName']}'),
+          const Text('Khách đã được xác nhận sẽ thấy mã QR có sẵn số tiền. Hệ thống không tự biết tiền về: sân kiểm tra tài khoản rồi bấm "Đã nhận tiền".'),
+          TextButton.icon(onPressed: busy ? null : () async { if (await confirmAction(context, 'Tắt VietQR?', detail: 'Khách chỉ còn trả tại quầy. Khoản khách đã báo chuyển vẫn chờ sân kiểm tra.', action: 'Tắt', danger: true) && mounted) await _act(() => auth.dio.put('venue-ops/venues/${v['id']}/settings', data: {'bankAccount': null}), 'Đã tắt VietQR.'); }, icon: const Icon(Icons.link_off), label: const Text('Tắt VietQR')),
+        ] else const Text('VietQR: chưa bật. Thêm tài khoản ngân hàng để khách quét mã chuyển khoản.'),
+      ], action: TextButton.icon(onPressed: busy ? null : _bank, icon: const Icon(Icons.qr_code_2), label: Text(v['bankAccount'] is Map ? 'Đổi tài khoản' : 'Thêm tài khoản'))),
       box('Chính sách hủy / đổi giờ', [
         if (policy == null) const Text('Chưa công bố chính sách.') else ...[for (final l in policyLines(Map<String, dynamic>.from(policy))) Text('• $l'), Text('Phiên bản ${policy['version']}', style: t.bodySmall)],
         const Text('Lưu = công bố phiên bản mới; lượt đã đặt giữ chính sách lúc đặt.'),
@@ -435,7 +462,7 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
       Text('1. Giờ mở cửa: ${weeklyHoursSummary(v)} (đổi ở mục Cho thuê).'),
       Text(hasRule ? '2. Bảng giá: đã có ${_rules.where((r) => r['active'] == true).length} giá.' : '2. Bảng giá: chưa có — bước sau nhập giá mặc định (bắt buộc).'),
       Text(v['cancellationPolicy'] == null ? '3. Chính sách hủy: dùng mặc định (trước 24h miễn phí, 6–24h 50%, dưới 6h 100%; đổi giờ trước 12h, 1 lần).' : '3. Chính sách hủy: giữ phiên bản hiện tại.'),
-      const SizedBox(height: Space.sm), const Text('Thanh toán tại sân; không có thanh toán trực tuyến.'),
+      const SizedBox(height: Space.sm), const Text('Khách trả tại quầy; muốn nhận VietQR thì thêm tài khoản ngân hàng ở mục Cài đặt.'),
     ]), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tiếp tục'))]));
     if (ok != true) return;
     Map<String, dynamic>? rule;
@@ -444,6 +471,19 @@ class _RentalPageState extends ConsumerState<RentalPage> with ApiPage {
       if (rule != null) await auth.dio.post('venue-ops/venues/${v['id']}/price-rules', data: rule);
       await auth.dio.put('venue-ops/venues/${v['id']}/settings', data: {'bookingEnabled': true, if (v['cancellationPolicy'] == null) 'cancellationPolicy': defaultPolicy});
     }, 'Đã bật cho thuê. Sân hiện ở trang Đặt sân.');
+  }
+
+  /// P23.05: where VietQR transfers go. Owner only; a typo here sends customers' money elsewhere, so the form asks to compare.
+  Future<void> _bank() async {
+    final v = _venue!; final now = v['bankAccount'] as Map?; var bin = now?['bin'] as String?;
+    final f = await _form('Tài khoản nhận VietQR', [('number', 'Số tài khoản', '${now?['accountNumber'] ?? ''}'), ('name', 'Tên chủ tài khoản', '${now?['accountName'] ?? ''}')],
+      header: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('So kỹ với app ngân hàng: nhập sai là tiền của khách đi sang tài khoản khác.'),
+        DropdownButtonFormField<String>(initialValue: bin, isExpanded: true, decoration: const InputDecoration(labelText: 'Ngân hàng'), items: [for (final b in _banks) DropdownMenuItem(value: b['bin'] as String, child: Text('${b['name']}'))], onChanged: (x) => bin = x),
+      ]));
+    if (f == null) return;
+    if (bin == null || f['number']!.isEmpty || f['name']!.isEmpty) { setState(() => notice = 'Chọn ngân hàng, nhập số tài khoản và tên chủ tài khoản.'); return; }
+    await _act(() => auth.dio.put('venue-ops/venues/${v['id']}/settings', data: {'bankAccount': {'bin': bin, 'accountNumber': f['number'], 'accountName': f['name']}}), 'Đã lưu tài khoản VietQR.');
   }
 
   Future<void> _policy(Map? current) async {

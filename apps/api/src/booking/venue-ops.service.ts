@@ -4,8 +4,23 @@ import { Permissions } from '../auth/permissions';
 import { Identity } from '../auth/sessions';
 import { AuthError, email, object, uuid } from '../auth/input';
 import { ResourcesService } from '../scheduling/resources.service';
+import { BANKS, bankName } from './vietqr';
 import { NoPriceError, localParts, quote, zonedMs } from './pricing';
 import { BookingSupport, DEMO_LABEL, DayHours, Row, hoursOn, parseWeeklyHours, weekHours, conflict, denied, instant, int, invalid, notFound, parsePolicy, string, ymd } from './booking.support';
+
+type Bank = { bin: string; bankName: string; accountNumber: string; accountName: string };
+const bankOf = (v: Row): Bank | null => v.bank_bin ? { bin: v.bank_bin, bankName: bankName(v.bank_bin), accountNumber: v.bank_account_number, accountName: v.bank_account_name } : null;
+const bankTail = (b: Bank | null) => b && `${b.bankName} …${b.accountNumber.slice(-4)}`; // the audit log never holds the full number
+function parseBank(input: unknown): Bank {
+  const b = object(input, ['bin', 'accountNumber', 'accountName']);
+  const bin = string(b.bin, 'bin', 6, 6); if (!BANKS.some(x => x.bin === bin)) throw invalid('bin', 'Unknown bank');
+  const accountNumber = string(b.accountNumber, 'accountNumber', 4, 30).replace(/[\s.-]/g, '').toUpperCase();
+  if (!/^[0-9A-Z]{4,19}$/.test(accountNumber)) throw invalid('accountNumber', '4–19 letters or digits');
+  // Banks show the holder in unaccented capitals; same form here so the customer can compare.
+  const accountName = string(b.accountName, 'accountName', 2, 60).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase().replace(/\s+/g, ' ').trim();
+  if (accountName.length < 2) throw invalid('accountName', 'Account holder is required');
+  return { bin, bankName: bankName(bin), accountNumber, accountName };
+}
 
 /** EX-02/04/05 venue side: public profile + published cancellation policy, price rules, staff, operating calendar and the (demo) cluster report. */
 @Injectable()
@@ -14,18 +29,19 @@ export class VenueOpsService {
 
   async venues(identity: Identity) {
     const managed = await this.support.managed(identity, null);
-    if (!managed.size) return { venues: [] };
-    const rows = (await this.store.pool.query(`SELECT v.id,v.name,v.area,v.address,v.description,v.contact_phone,v.amenities,v.booking_enabled,v.auto_confirm,v.open_minute,v.close_minute,v.weekly_hours,v.slot_minutes,v.timezone,v.cancellation_policy,v.policy_version,v.policy_published_at,v.organization_id,
+    if (!managed.size) return { venues: [], banks: BANKS };
+    const rows = (await this.store.pool.query(`SELECT v.id,v.name,v.area,v.address,v.description,v.contact_phone,v.amenities,v.booking_enabled,v.auto_confirm,v.open_minute,v.close_minute,v.weekly_hours,v.slot_minutes,v.timezone,v.cancellation_policy,v.policy_version,v.policy_published_at,v.organization_id,v.bank_bin,v.bank_account_number,v.bank_account_name,
       (SELECT json_agg(json_build_object('id',p.id,'name',p.name,'status',p.status) ORDER BY p.name) FROM pitches p WHERE p.venue_id=v.id) AS pitches FROM venues v WHERE v.id=ANY($1::uuid[]) ORDER BY v.name,v.id`, [[...managed.keys()]])).rows;
-    return { venues: rows.map(v => ({ id: v.id, name: v.name, area: v.area, address: v.address, description: v.description, contactPhone: v.contact_phone, amenities: v.amenities, bookingEnabled: v.booking_enabled, autoConfirm: v.auto_confirm,
+    return { banks: BANKS, venues: rows.map(v => ({ id: v.id, name: v.name, area: v.area, address: v.address, description: v.description, contactPhone: v.contact_phone, amenities: v.amenities, bookingEnabled: v.booking_enabled, autoConfirm: v.auto_confirm,
       openMinute: v.open_minute, closeMinute: v.close_minute, weeklyHours: weekHours(v), customHours: v.weekly_hours !== null, slotMinutes: v.slot_minutes, timezone: v.timezone, cancellationPolicy: v.cancellation_policy ? { version: v.policy_version, publishedAt: v.policy_published_at, ...v.cancellation_policy } : null,
-      pitches: v.pitches ?? [], organizationId: managed.get(v.id)!.owner ? v.organization_id : null, role: managed.get(v.id)!.owner ? 'OWNER' : 'STAFF' })) };
+      pitches: v.pitches ?? [], organizationId: managed.get(v.id)!.owner ? v.organization_id : null, role: managed.get(v.id)!.owner ? 'OWNER' : 'STAFF',
+      acceptsVietQr: v.bank_bin !== null, bankAccount: managed.get(v.id)!.owner ? bankOf(v) : null })) };
   }
 
   /** Owner/organizer only. Saving a cancellationPolicy PUBLISHES a new policy version (bookings keep the snapshot they were made under). */
   async updateSettings(identity: Identity, venueId: string, input: unknown, requestId: string) {
     await this.support.require(identity, venueId, true);
-    const b = object(input, ['area', 'description', 'contactPhone', 'amenities', 'openMinute', 'closeMinute', 'slotMinutes', 'bookingEnabled', 'cancellationPolicy', 'autoConfirm', 'weeklyHours']);
+    const b = object(input, ['area', 'description', 'contactPhone', 'amenities', 'openMinute', 'closeMinute', 'slotMinutes', 'bookingEnabled', 'cancellationPolicy', 'autoConfirm', 'weeklyHours', 'bankAccount']);
     return this.store.transaction(async c => {
       const v = (await c.query('SELECT * FROM venues WHERE id=$1 FOR UPDATE', [venueId])).rows[0]; if (!v) throw denied();
       const area = b.area === undefined ? v.area : string(b.area, 'area', 2, 80).trim();
@@ -56,6 +72,9 @@ export class VenueOpsService {
       if (typeof enabled !== 'boolean') throw invalid('bookingEnabled', 'Boolean required');
       const autoConfirm = b.autoConfirm === undefined ? v.auto_confirm : b.autoConfirm;
       if (typeof autoConfirm !== 'boolean') throw invalid('autoConfirm', 'Boolean required');
+      // P23.05: null removes the account (counter only). QR codes always use the current account.
+      let bank = bankOf(v);
+      if (b.bankAccount !== undefined) bank = b.bankAccount === null ? null : parseBank(b.bankAccount);
       if (enabled) {
         if (!publishedAt) throw conflict('POLICY_NOT_PUBLISHED', 'Publish a cancellation policy before opening the venue for booking');
         if (!(await c.query('SELECT 1 FROM price_rules WHERE venue_id=$1 AND active LIMIT 1', [venueId])).rowCount) throw conflict('NO_PRICE_RULES', 'Add at least one price rule before opening the venue for booking');
@@ -63,22 +82,26 @@ export class VenueOpsService {
         const pitches = (await c.query("SELECT id FROM pitches WHERE venue_id=$1 AND status='ACTIVE'", [venueId])).rows;
         for (const p of pitches) await this.resources.resourceId(c, 'PITCH', p.id); // ledger rows exist up front: no first-booking upsert contention
       }
-      await c.query(`UPDATE venues SET area=$2,description=$3,contact_phone=$4,amenities=$5,open_minute=$6,close_minute=$7,slot_minutes=$8,booking_enabled=$9,cancellation_policy=$10,policy_version=$11,policy_published_at=$12,auto_confirm=$13,weekly_hours=$14 WHERE id=$1`,
-        [venueId, area, description, contactPhone, amenities, open, close, slot, enabled, policy === null ? null : JSON.stringify(policy), policyVersion, publishedAt, autoConfirm, weekly === null ? null : JSON.stringify(weekly)]);
-      await this.permissions.audit(c, identity.userId, 'VENUE_BOOKING_SETTINGS_UPDATED', 'venue', venueId, { bookingEnabled: v.booking_enabled, policyVersion: v.policy_version },
-        { bookingEnabled: enabled, autoConfirm, policyVersion, open, close, slot, amenities, weeklyHours: weekly }, b.cancellationPolicy !== undefined ? 'Cancellation policy published' : 'Booking settings updated', requestId);
-      return { id: venueId, bookingEnabled: enabled, autoConfirm, policyVersion, policyPublishedAt: publishedAt, cancellationPolicy: policy, openMinute: open, closeMinute: close, weeklyHours: weekHours({ weekly_hours: weekly, open_minute: open, close_minute: close }), customHours: weekly !== null, slotMinutes: slot, area, amenities };
+      await c.query(`UPDATE venues SET area=$2,description=$3,contact_phone=$4,amenities=$5,open_minute=$6,close_minute=$7,slot_minutes=$8,booking_enabled=$9,cancellation_policy=$10,policy_version=$11,policy_published_at=$12,auto_confirm=$13,weekly_hours=$14,bank_bin=$15,bank_account_number=$16,bank_account_name=$17 WHERE id=$1`,
+        [venueId, area, description, contactPhone, amenities, open, close, slot, enabled, policy === null ? null : JSON.stringify(policy), policyVersion, publishedAt, autoConfirm, weekly === null ? null : JSON.stringify(weekly), bank?.bin ?? null, bank?.accountNumber ?? null, bank?.accountName ?? null]);
+      await this.permissions.audit(c, identity.userId, 'VENUE_BOOKING_SETTINGS_UPDATED', 'venue', venueId, { bookingEnabled: v.booking_enabled, policyVersion: v.policy_version, bank: bankTail(bankOf(v)) },
+        { bookingEnabled: enabled, autoConfirm, policyVersion, open, close, slot, amenities, weeklyHours: weekly, bank: bankTail(bank) }, b.cancellationPolicy !== undefined ? 'Cancellation policy published' : 'Booking settings updated', requestId);
+      return { id: venueId, bookingEnabled: enabled, autoConfirm, policyVersion, policyPublishedAt: publishedAt, cancellationPolicy: policy, openMinute: open, closeMinute: close, weeklyHours: weekHours({ weekly_hours: weekly, open_minute: open, close_minute: close }), customHours: weekly !== null, slotMinutes: slot, area, amenities, bankAccount: bank };
     });
   }
 
   /** P22.04: requests waiting for a decision across every venue the caller operates, most urgent first. */
   async requests(identity: Identity) {
     const managed = await this.support.managed(identity, null);
-    if (!managed.size) return { bookings: [] };
+    if (!managed.size) return { bookings: [], transfers: [] };
     const rows = (await this.store.pool.query(`SELECT b.*,false AS stale,v.name AS venue_name,v.timezone,v.organization_id,p.name AS pitch_name FROM bookings b JOIN venues v ON v.id=b.venue_id JOIN pitches p ON p.id=b.pitch_id
       WHERE b.venue_id=ANY($1::uuid[]) AND b.status='REQUESTED' AND b.expires_at>clock_timestamp() ORDER BY b.expires_at,b.id LIMIT 200`, [[...managed.keys()]])).rows;
     const bookings = []; for (const r of rows) bookings.push(await this.support.present(this.store.pool, r, 'VENUE', managed.get(r.venue_id)!, false));
-    return { bookings };
+    // P23.05: claimed transfers to check against the bank app, oldest first, whatever the booking date.
+    const claimed = (await this.store.pool.query(`SELECT b.*,false AS stale,v.name AS venue_name,v.timezone,v.organization_id,p.name AS pitch_name FROM bookings b JOIN venues v ON v.id=b.venue_id JOIN pitches p ON p.id=b.pitch_id
+      WHERE b.venue_id=ANY($1::uuid[]) AND b.transfer_reported_at IS NOT NULL ORDER BY b.transfer_reported_at,b.id LIMIT 200`, [[...managed.keys()]])).rows;
+    const transfers = []; for (const r of claimed) transfers.push(await this.support.present(this.store.pool, r, 'VENUE', managed.get(r.venue_id)!, false));
+    return { bookings, transfers };
   }
 
   /** P22.05: what the server would charge for a sample slot under the active price rules (nothing is held). */

@@ -151,6 +151,8 @@ String apiMessage(DioException error) {
       'RESCHEDULE_TOO_LATE' => 'Chính sách không cho đổi giờ sát giờ chơi như vậy.',
       'RESCHEDULE_LIMIT' => 'Đã hết số lần đổi giờ theo chính sách.',
       'PAYMENT_EXCEEDS_DUE' => 'Số tiền ghi nhận vượt quá số phải thu.',
+      'VIETQR_UNAVAILABLE' => 'Lượt này không còn khoản cần chuyển, hoặc sân đã tắt VietQR.',
+      'TRANSFER_NOT_REPORTED' => 'Không có khoản chuyển nào đang chờ kiểm tra.',
       'REFUND_EXCEEDS_PAID' => 'Số tiền hoàn vượt quá số đã ghi nhận thu.',
       'POLICY_NOT_PUBLISHED' => 'Cần công bố chính sách hủy/đổi trước khi mở đặt sân.',
       'NO_PRICE_RULES' => 'Cần ít nhất một bảng giá đang áp dụng.',
@@ -306,16 +308,19 @@ class _ManageSeasonsPageState extends ConsumerState<ManageSeasonsPage> {
           decoration: const InputDecoration(labelText: 'Tìm mùa giải (tên mùa)', prefixIcon: Icon(Icons.search)))),
         if (!_busy && _seasons.isEmpty) const Card(child: EmptyState(keeper: true, icon: Icons.emoji_events_outlined, message: 'Bạn chưa quản lý mùa giải nào.')),
         CardGrid(children: [
-          for (final s in _seasons.cast<Map>().where((s) => _filter.text.trim().isEmpty || '${s['name']}'.toLowerCase().contains(_filter.text.trim().toLowerCase()))) Card(child: Semantics(button: true, label: '${s['name']}', child: InkWell(onTap: () => context.go('/manage/${s['id']}'), child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [TeamCrest(name: '${(s['competition'] as Map?)?['name'] ?? s['name']}', logoUrl: s['isPublic'] == true ? competitionLogoUrl(s['competition']) : null, size: 40), const SizedBox(width: Space.md), Expanded(child: Text(s['name'] as String, style: t.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis))]),
-            const SizedBox(height: Space.md),
+          for (final s in _seasons.cast<Map>().where((s) => _filter.text.trim().isEmpty || '${s['name']}'.toLowerCase().contains(_filter.text.trim().toLowerCase()))) Lift(child: Card(clipBehavior: Clip.antiAlias, child: Semantics(button: true, label: '${s['name']}', child: InkWell(onTap: () => context.go('/manage/${s['id']}'), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            CoverStrip(name: '${(s['competition'] as Map?)?['name'] ?? s['name']}', title: s['name'] as String, trailing: const Icon(Icons.chevron_right, color: Colors.white),
+              crest: Container(padding: const EdgeInsets.all(3), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: TeamCrest(name: '${(s['competition'] as Map?)?['name'] ?? s['name']}', logoUrl: s['isPublic'] == true ? competitionLogoUrl(s['competition']) : null, size: 46))),
+            Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Wrap(spacing: Space.sm, runSpacing: Space.xs, children: [
               StatusBadge(seasonStatusLabels[s['status']] ?? '${s['status']}', tone: StatusBadge.toneForSeason(s['status'] as String?)),
+              if (formatLabels[s['format']] != null) StatusBadge(formatLabels[s['format']]!, icon: Icons.emoji_events_outlined),
               StatusBadge(s['isPublic'] == true ? 'Đã công bố' : 'Chưa công bố', icon: s['isPublic'] == true ? Icons.public : Icons.public_off_outlined),
               if (s['suspended'] != null) StatusBadge('Bị Admin treo: ${(s['suspended'] as Map)['reason']}', tone: BadgeTone.danger, icon: Icons.pause_circle_outline),
               if (s['access'] == 'VIEW') const StatusBadge('Chỉ xem', tone: BadgeTone.warning, icon: Icons.visibility_outlined),
             ]),
             if (admin) ...[const SizedBox(height: Space.md), AdminSeasonActions(season: s, onDone: adminDone)],
+            ])),
           ]))))),
         ]),
         if (_organizations.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Space.xl), child: ShortcutTile(icon: Icons.stadium_outlined, title: 'Sân của tôi', description: 'Thêm, sửa, ngưng hoặc xóa sân dùng cho giải và cho thuê', onTap: () => context.go('/manage/venues'))),
@@ -411,22 +416,16 @@ class _ManageSeasonPageState extends ConsumerState<ManageSeasonPage> {
             decoration: BoxDecoration(color: c.tertiaryContainer, borderRadius: BorderRadius.circular(12)),
             child: Row(children: [Icon(Icons.visibility_outlined, color: c.onTertiaryContainer), const SizedBox(width: Space.sm),
               Expanded(child: Text('Chế độ chỉ xem (Quản trị hệ thống): bạn xem được toàn bộ dữ liệu mùa giải nhưng không sửa thay Ban tổ chức.', style: TextStyle(color: c.onTertiaryContainer)))])))),
-          Card(child: Padding(padding: const EdgeInsets.all(Space.xl), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (s['competition'] case final Map competition) Padding(padding: const EdgeInsets.only(bottom: Space.lg), child: Row(children: [
-              CompetitionLogo(seasonId: widget.id, competition: competition, onChanged: _load), const SizedBox(width: Space.lg),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${competition['name']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                if (competition['canEditLogo'] == true) Text('Bấm vào hình để ${competition['logoVersion'] == null ? 'thêm' : 'đổi'} logo giải', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-              ])),
-            ])),
-            Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
+          BannerCard(closed: s['status'] == 'CANCELLED', title: '${s['name']}',
+            crest: s['competition'] is Map ? CompetitionLogo(seasonId: widget.id, competition: s['competition'] as Map, onChanged: _load) : TeamCrest(name: '${s['name']}', size: 64),
+            subtitle: (s['competition'] as Map?)?['canEditLogo'] == true ? 'Bấm vào hình để ${(s['competition'] as Map)['logoVersion'] == null ? 'thêm' : 'đổi'} logo giải' : (s['competition'] as Map?)?['name'] as String?,
+            chips: [
               StatusBadge(seasonStatusLabels[s['status']] ?? '${s['status']}', tone: StatusBadge.toneForSeason(s['status'] as String?)),
-              StatusBadge(formatLabels[s['format']] ?? '${s['format']}', icon: Icons.emoji_events_outlined),
-              StatusBadge(s['isPublic'] == true ? 'Đã công bố (bản ${s['publishedRevision']})' : 'Chưa công bố', tone: s['isPublic'] == true ? BadgeTone.success : BadgeTone.neutral, icon: Icons.public),
-              StatusBadge(locked ? 'Điều lệ đã khóa' : 'Điều lệ chưa khóa', tone: locked ? BadgeTone.success : BadgeTone.warning, icon: locked ? Icons.lock_outline : Icons.lock_open),
-            ]),
-            const SizedBox(height: Space.lg),
-            Wrap(spacing: Space.sm, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              HeroChip(formatLabels[s['format']] ?? '${s['format']}', icon: Icons.emoji_events_outlined),
+              HeroChip(s['isPublic'] == true ? 'Đã công bố (bản ${s['publishedRevision']})' : 'Chưa công bố', icon: s['isPublic'] == true ? Icons.public : Icons.public_off_outlined),
+              HeroChip(locked ? 'Điều lệ đã khóa' : 'Điều lệ chưa khóa', icon: locked ? Icons.lock_outline : Icons.lock_open),
+            ],
+            below:             Wrap(spacing: Space.sm, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
               if (!viewOnly && s['isPublic'] != true) FilledButton.icon(onPressed: _busy ? null : () => _publish(s), icon: const Icon(Icons.publish_outlined), label: const Text('Công bố')),
               if (s['isPublic'] == true) OutlinedButton.icon(onPressed: () => context.go('/seasons/${Uri.encodeComponent('${s['slug']}')}'), icon: const Icon(Icons.open_in_new), label: const Text('Trang công khai')),
               if (!viewOnly) for (final to in _next[s['status']] ?? const <String>[]) if (to != 'CANCELLED') FilledButton.tonalIcon(onPressed: _busy ? null : () => _move(s, to), icon: Icon(_verbs[to]!.$2), label: Text(_verbs[to]!.$1)),
@@ -440,8 +439,7 @@ class _ManageSeasonPageState extends ConsumerState<ManageSeasonPage> {
                   if (s['isPublic'] == true) const PopupMenuItem(value: 'hide', child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.public_off_outlined), SizedBox(width: Space.md), Text('Hủy công bố')])),
                   if ((_next[s['status']] ?? const []).contains('CANCELLED')) PopupMenuItem(value: 'cancel', child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.cancel_outlined, color: c.error), const SizedBox(width: Space.md), Text('Hủy giải', style: TextStyle(color: c.error))])),
                 ]),
-            ]),
-          ]))),
+            ])),
           const SectionHeader('Điều hành mùa giải'),
           CardGrid(minTileWidth: 360, children: [
             ShortcutTile(icon: Icons.assignment_ind_outlined, title: 'Hồ sơ đăng ký', description: 'Duyệt đội và danh sách cầu thủ', onTap: () => context.go('/manage/${widget.id}/registrations')),

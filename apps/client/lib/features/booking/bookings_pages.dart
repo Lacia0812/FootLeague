@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../shared/back_override.dart';
 import '../../shared/ui/ui.dart';
 import '../teams/teams_pages.dart' show ApiPage;
+import 'booking_detail_widgets.dart';
 import 'booking_models.dart';
+import 'vietqr_card.dart';
 
 BadgeTone bookingTone(Object? s) => switch (s) {
   'CONFIRMED' || 'COMPLETED' => BadgeTone.success, 'REQUESTED' || 'HELD' => BadgeTone.warning,
@@ -32,7 +34,7 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage> with ApiPage {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now(); final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme;
-    const about = 'Thanh toán tại sân khi đến đá. Hủy/đổi giờ theo chính sách của từng sân.'; final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact;
+    const about = 'Trả tại quầy hoặc VietQR nếu sân hỗ trợ. Hủy/đổi giờ theo chính sách của từng sân.'; final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact;
     final counts = {for (final k in ['UPCOMING', 'WAITING', 'HISTORY']) k: _bookings.where((b) => bookingTab(b, now) == k).length};
     final list = _bookings.where((b) => bookingTab(b, now) == _tab).toList()
       ..sort((a, b) => _tab == 'HISTORY' ? (b['startsAt'] as String).compareTo(a['startsAt'] as String) : (a['startsAt'] as String).compareTo(b['startsAt'] as String));
@@ -43,8 +45,7 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage> with ApiPage {
         else FilledButton.tonalIcon(onPressed: () => context.go('/venues'), icon: const Icon(Icons.search), label: const Text('Tìm sân')),
       ]),
       body: PageBody(maxWidth: 900, children: [
-      if (!phone) Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Text(about, style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
-      if (phone) Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Text(about, style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
+      Padding(padding: const EdgeInsets.only(bottom: Space.md), child: Text(about, style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant))),
       SegmentedButton<String>(showSelectedIcon: false, segments: [
         ButtonSegment(value: 'UPCOMING', label: Text('Sắp tới (${counts['UPCOMING']})')),
         ButtonSegment(value: 'WAITING', label: Text('${phone ? 'Chờ' : 'Chờ xác nhận'} (${counts['WAITING']})')),
@@ -56,21 +57,36 @@ class _MyBookingsPageState extends ConsumerState<MyBookingsPage> with ApiPage {
       if (!busy && list.isEmpty) Card(child: EmptyState(keeper: true, icon: Icons.event_note_outlined, message: switch (_tab) {
         'UPCOMING' => 'Chưa có lượt đặt sắp tới.', 'WAITING' => 'Không có yêu cầu nào đang chờ chủ sân.', _ => 'Chưa có lịch sử đặt sân.' },
         action: _tab == 'HISTORY' ? null : OutlinedButton(onPressed: () => context.go('/venues'), child: const Text('Đặt sân ngay')))),
-      for (final b in list) Card(child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: Space.lg, vertical: Space.sm),
-        leading: IconTile(icon: bookingIcon(b['status']), color: AppColors.accentFor('${b['venueName']}'), size: 44),
-        title: Text('${b['venueName']} · ${b['pitchName']}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(rangeLabel(b['startsAt'] as String, b['endsAt'] as String)),
-          const SizedBox(height: Space.xs),
-          Wrap(spacing: Space.xs, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            StatusBadge(bookingStatusLabels[b['status']] ?? '${b['status']}', tone: bookingTone(b['status'])),
-            Text('Mã ${b['code']} · ${formatVnd(b['totalAmount'] as num)}', style: t.bodySmall),
-          ]),
-        ]),
-        trailing: const Icon(Icons.chevron_right), onTap: () => context.go('/bookings/${b['id']}'),
-      )),
+      for (final b in list) _MiniTicket(b: b, now: now, onTap: () => context.go('/bookings/${b['id']}')),
     ]));
+  }
+}
+
+/// One booking of the list as a small ticket: calendar leaf on the coloured stub, then hours, venue, code and price.
+class _MiniTicket extends StatelessWidget {
+  const _MiniTicket({required this.b, required this.now, required this.onTap});
+  final Map b; final DateTime now; final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme; final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact;
+    final start = DateTime.parse(b['startsAt'] as String), end = DateTime.parse(b['endsAt'] as String); final closed = closedBooking(b);
+    final days = DateTime.parse('${ymd(start)}T00:00:00Z').difference(DateTime.parse('${ymd(now)}T00:00:00Z')).inDays;
+    final soon = bookingTab(b, now) != 'UPCOMING' ? null : days <= 0 ? 'Hôm nay' : days == 1 ? 'Ngày mai' : 'Còn $days ngày';
+    return Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Card(clipBehavior: Clip.antiAlias, child: InkWell(onTap: onTap, child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      TicketBackdrop(closed: closed, child: Padding(padding: EdgeInsets.all(phone ? Space.sm : Space.md), child: Center(widthFactor: 1, child: DateStub(start: start, end: end, closed: closed, width: 68)))),
+      Expanded(child: Padding(padding: const EdgeInsets.all(Space.md), child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: Space.sm, runSpacing: Space.xs, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${hhmm(start)} – ${hhmm(end)}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: closed ? c.onSurfaceVariant : null)),
+          StatusBadge(bookingStatusLabels[b['status']] ?? '${b['status']}', tone: bookingTone(b['status']), icon: bookingIcon(b['status'])),
+          if (soon != null) StatusBadge(soon, tone: days <= 1 ? BadgeTone.accent : BadgeTone.neutral, icon: phone ? null : Icons.timelapse),
+        ]),
+        const SizedBox(height: 4),
+        Text('${b['venueName']} · ${'${b['pitchName']}'.replaceAll(' ', '\u00a0')}', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 2),
+        Wrap(spacing: Space.sm, children: [Text('Mã ${b['code']}', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant)), Text(formatVnd(b['totalAmount'] as num), style: t.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: closed ? c.onSurfaceVariant : c.primary))]),
+      ]))),
+      if (!phone) const Padding(padding: EdgeInsets.only(right: Space.sm), child: Icon(Icons.chevron_right)),
+    ])))));
   }
 }
 
@@ -114,7 +130,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
   Future<void> _command(String path, [Map<String, dynamic> data = const {}, String? done]) => run(() async {
     final r = await auth.dio.post('bookings/${widget.id}/$path', data: {...data, 'expectedVersion': _b!['version']});
     _b = Map<String, dynamic>.from(r.data as Map);
-    _done = _b!['settlement'] != null ? 'Đã hủy. Phí ${formatVnd(_b!['settlement']['chargeAmount'] as num)} (${_b!['settlement']['chargePercent']}%) — trả tại sân / ghi nhận thủ công.' : done;
+    _done = _b!['settlement'] != null ? 'Đã hủy. Phí ${formatVnd(_b!['settlement']['chargeAmount'] as num)} (${_b!['settlement']['chargePercent']}%) — trả tại quầy / ghi nhận thủ công.' : done;
     await _load();
   });
 
@@ -124,7 +140,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
   Future<void> _cancel() async {
     final b = _b!; final q = b['cancelQuote'] as Map?; final venue = b['viewerRole'] == 'VENUE';
     final fee = venue ? 'Chủ sân hủy: khách không chịu phí.' : q == null || (q['chargeAmount'] as num) == 0 ? 'Hủy lúc này: không mất phí.'
-      : 'Hủy lúc này: phí ${formatVnd(q['chargeAmount'] as num)} (${q['chargePercent']}% theo chính sách) — trả tại sân / chủ sân ghi nhận thủ công.';
+      : 'Hủy lúc này: phí ${formatVnd(q['chargeAmount'] as num)} (${q['chargePercent']}% theo chính sách) — trả tại quầy / chủ sân ghi nhận thủ công.';
     final r = await _ask('Hủy lượt đặt ${b['code']}?', detail: fee, action: 'Hủy lượt đặt');
     if (r != null) await _command('cancel', {'reason': r});
   }
@@ -138,7 +154,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
   Future<void> _payment() async {
     var kind = 'PAYMENT', method = 'CASH'; final b = _b!;
     final amount = TextEditingController(text: '${(b['paymentSummary']?['outstanding'] as num?) ?? b['totalAmount']}'), note = TextEditingController();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) => AlertDialog(scrollable: true, title: const Text('Ghi nhận tiền thu tại sân'), content: Column(mainAxisSize: MainAxisSize.min, children: [
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setLocal) => AlertDialog(scrollable: true, title: const Text('Ghi nhận tiền'), content: Column(mainAxisSize: MainAxisSize.min, children: [
       const Text(demoNotice),
       DropdownButtonFormField<String>(initialValue: kind, decoration: const InputDecoration(labelText: 'Loại'), items: [for (final k in recordPaymentKinds) DropdownMenuItem(value: k, child: Text(paymentKindLabels[k]!))], onChanged: (v) => setLocal(() { kind = v!; })),
       DropdownButtonFormField<String>(initialValue: method, decoration: const InputDecoration(labelText: 'Hình thức'), items: [for (final m in recordPaymentMethods) DropdownMenuItem(value: m, child: Text(paymentMethodLabels[m]!))], onChanged: (v) => setLocal(() { method = v!; })),
@@ -152,6 +168,22 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
     });
   }
 
+  // ---------- P23.05: VietQR ----------
+  Future<void> _reportTransfer() async {
+    final amount = formatVnd(_b!['vietQr']['amount'] as num);
+    if (!await confirmAction(context, 'Bạn đã chuyển $amount?', detail: 'Sân sẽ kiểm tra tài khoản rồi xác nhận. Chỉ bấm khi app ngân hàng đã báo chuyển thành công.', action: 'Đã chuyển') || !mounted) return;
+    await run(() async { _b = Map<String, dynamic>.from((await auth.dio.post('bookings/${widget.id}/transfer-report')).data as Map); _done = 'Đã báo cho sân.'; });
+  }
+  Future<void> _transferReceived() async {
+    final amount = _b!['transferReport']['amount'] as num;
+    if (!await confirmTransfer(context, _b!) || !mounted) return;
+    await run(() async { await recordTransfer(auth.dio, _b!); _done = 'Đã ghi nhận ${formatVnd(amount)} qua VietQR.'; await _load(); });
+  }
+  Future<void> _transferMissing() async {
+    final r = await _ask('Chưa thấy tiền của ${_b!['code']}?', detail: 'Khách sẽ thấy lý do này và có thể báo lại.', action: 'Báo khách');
+    if (r != null) await run(() async { _b = Map<String, dynamic>.from((await auth.dio.post('bookings/${widget.id}/transfer-report/decline', data: {'reason': r})).data as Map); _done = 'Đã báo khách kiểm tra lại.'; });
+  }
+
   /// P22.10: confirm every waiting week (venue) or cancel every future week; each week follows its own policy charge.
   Future<void> _seriesAction(String action) async {
     String? reason;
@@ -160,7 +192,7 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
       final r = (await auth.dio.post('bookings/series/${_b!['seriesId']}/$action', data: {'reason': ?reason})).data as Map;
       final results = (r['results'] as List).cast<Map>(); final okN = results.where((x) => x['ok'] == true).length;
       final fee = results.fold<num>(0, (s, x) => s + ((x['chargeAmount'] as num?) ?? 0));
-      _done = '${action == 'confirm' ? 'Đã xác nhận' : 'Đã hủy'} $okN/${results.length} buổi${action == 'cancel' && fee > 0 ? ' · tổng phí ${formatVnd(fee)} (trả tại sân)' : ''}.';
+      _done = '${action == 'confirm' ? 'Đã xác nhận' : 'Đã hủy'} $okN/${results.length} buổi${action == 'cancel' && fee > 0 ? ' · tổng phí ${formatVnd(fee)} (trả tại quầy)' : ''}.';
       await _load();
     });
   }
@@ -171,38 +203,18 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
   Widget build(BuildContext context) {
     final b = _b; final actions = b == null ? <String>{} : bookingActions(b, DateTime.now()); final venue = b?['viewerRole'] == 'VENUE';
     final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme;
-    Widget card(String title, List<Widget> children) => Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: t.titleMedium?.copyWith(fontWeight: FontWeight.w700)), const SizedBox(height: Space.sm), ...children])));
-    final phone = MediaQuery.sizeOf(context).width < Breakpoints.compact;
-    final price = b == null ? const SizedBox.shrink() : Text(formatVnd(b['totalAmount'] as num), style: t.titleLarge?.copyWith(color: c.primary, fontWeight: FontWeight.w800));
-    final badges = b == null ? const SizedBox.shrink() : Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [
-      StatusBadge(bookingStatusLabels[b['status']] ?? '${b['status']}', tone: bookingTone(b['status'])),
-      StatusBadge('Mã ${b['code']}', icon: Icons.confirmation_number_outlined),
-      const StatusBadge('Thanh toán tại sân', tone: BadgeTone.info, icon: Icons.payments_outlined),
-    ]);
     return Scaffold(
       appBar: PageBar(maxWidth: 900, title: const Text('Lượt đặt sân'), leading: BackButton(onPressed: () => goBack(context, venue ? '/manage/rental' : '/bookings'))),
       body: PageBody(maxWidth: 900, children: [
       if (b == null && busy) const LinearProgressIndicator(),
       if (b == null && notice != null) Card(child: EmptyState(icon: Icons.search_off, message: notice!, action: OutlinedButton(onPressed: () => context.canPop() ? context.pop() : context.go(venue ? '/manage/rental' : '/bookings'), child: const Text('Quay lại')))),
       if (b != null) ...[
-        Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            IconTile(icon: bookingIcon(b['status']), color: AppColors.accentFor('${b['venueName']}'), size: 52), const SizedBox(width: Space.md),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${b['venueName']} · ${b['pitchName']}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-              Text(rangeLabel(b['startsAt'] as String, b['endsAt'] as String), style: t.titleSmall),
-              if (phone) price else ...[const SizedBox(height: Space.xs), badges],
-            ])),
-            if (!phone) price,
-          ]),
-          if (phone) Padding(padding: const EdgeInsets.only(top: Space.sm), child: badges), // full width: the booking code must be readable
-          const SizedBox(height: Space.md),
+        BookingTicket(b: b, status: StatusBadge(bookingStatusLabels[b['status']] ?? '${b['status']}', tone: bookingTone(b['status']), icon: bookingIcon(b['status']), brightness: Brightness.light), children: [
           _StatusBanner(b: b, left: _left, venue: venue, deadline: _deadline),
           if (busy) const Padding(padding: EdgeInsets.only(top: Space.sm), child: LinearProgressIndicator()),
           if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(notice!, style: TextStyle(color: c.error)))),
           if (notice == null && _done != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: Text(_done!))),
-          if (actions.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Space.md), child: Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
+          if (actions.isNotEmpty) Padding(padding: const EdgeInsets.only(top: Space.md), child: Wrap(spacing: Space.sm, runSpacing: Space.sm, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (actions.contains('submit')) FilledButton.icon(onPressed: busy ? null : () => _command('submit', {}, 'Đã gửi yêu cầu tới chủ sân.'), icon: const Icon(Icons.send), label: const Text('Gửi yêu cầu')),
             if (actions.contains('confirm')) FilledButton.icon(onPressed: busy ? null : () => _command('confirm', {}, 'Đã xác nhận lượt đặt.'), icon: const Icon(Icons.check), label: const Text('Xác nhận')),
             if (actions.contains('reject')) OutlinedButton.icon(onPressed: busy ? null : () async { final r = await _ask('Từ chối lượt đặt ${b['code']}?', detail: 'Khách sẽ thấy lý do này.', action: 'Từ chối'); if (r != null) await _command('reject', {'reason': r}, 'Đã từ chối.'); }, icon: const Icon(Icons.block), label: const Text('Từ chối')),
@@ -211,51 +223,58 @@ class _BookingPageState extends ConsumerState<BookingPage> with ApiPage {
             if (actions.contains('payment')) OutlinedButton.icon(onPressed: busy ? null : _payment, icon: const Icon(Icons.payments_outlined), label: const Text('Ghi nhận tiền thu')),
             if (actions.contains('reschedule')) OutlinedButton.icon(onPressed: busy ? null : _reschedule, icon: const Icon(Icons.edit_calendar), label: const Text('Đổi giờ')),
             if (b['seriesId'] != null && venue && b['status'] == 'REQUESTED') OutlinedButton.icon(onPressed: busy ? null : () => _seriesAction('confirm'), icon: const Icon(Icons.done_all), label: const Text('Xác nhận cả loạt')),
-            if (b['seriesId'] != null && actions.contains('cancel')) OutlinedButton.icon(onPressed: busy ? null : () => _seriesAction('cancel'), icon: const Icon(Icons.event_repeat), label: const Text('Hủy cả loạt')),
-            if (actions.contains('cancel')) OutlinedButton.icon(onPressed: busy ? null : _cancel, icon: const Icon(Icons.event_busy), label: Text(b['status'] == 'HELD' ? 'Bỏ giữ chỗ' : 'Hủy lượt đặt')),
+            if (b['seriesId'] != null && actions.contains('cancel')) TextButton.icon(style: TextButton.styleFrom(foregroundColor: c.error), onPressed: busy ? null : () => _seriesAction('cancel'), icon: const Icon(Icons.event_repeat), label: const Text('Hủy cả loạt')),
+            if (actions.contains('cancel')) TextButton.icon(style: TextButton.styleFrom(foregroundColor: c.error), onPressed: busy ? null : _cancel, icon: const Icon(Icons.event_busy), label: Text(b['status'] == 'HELD' ? 'Bỏ giữ chỗ' : 'Hủy lượt đặt')),
           ])),
           if (!venue && b['cancelQuote'] is Map && b['status'] == 'CONFIRMED') Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text(
             '${(b['cancelQuote']['chargeAmount'] as num) == 0 ? 'Hủy lúc này không mất phí' : 'Hủy lúc này mất ${formatVnd(b['cancelQuote']['chargeAmount'] as num)} (${b['cancelQuote']['chargePercent']}%)'}'
             '${b['rescheduleQuote'] is Map ? (b['rescheduleQuote']['allowed'] == true ? ' · còn ${b['rescheduleQuote']['remaining']} lần đổi giờ' : ' · không thể đổi giờ nữa') : ''}.',
             style: t.bodySmall?.copyWith(color: c.onSurfaceVariant))),
-        ]))),
+        ]),
+        if (!venue && const {'CONFIRMED', 'COMPLETED', 'NO_SHOW'}.contains(b['status']) && (((b['paymentSummary']?['outstanding'] as num?) ?? 0) > 0 || b['transferReport'] != null)) Padding(
+          padding: const EdgeInsets.only(top: Space.md), child: PayCard(booking: b, busy: busy, onReport: _reportTransfer)),
+        if (venue && b['transferReport'] != null) Padding(padding: const EdgeInsets.only(top: Space.md), child: TransferClaim(booking: b, busy: busy, onReceived: _transferReceived, onMissing: _transferMissing)),
         const SizedBox(height: Space.md),
         CardGrid(minTileWidth: 380, children: [
-          card('Giá đã chốt', [
+          DetailCard(icon: Icons.receipt_long_outlined, color: AppColors.orangeDeep, title: 'Giá đã chốt', note: 'Giá do máy chủ tính và giữ nguyên từ lúc đặt.', children: [
             for (final l in (b['lines'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(bottom: Space.xs), child: Row(children: [
-              Expanded(child: Text('${hhmm(DateTime.parse(l['startsAt'] as String))}–${hhmm(DateTime.parse(l['endsAt'] as String))} · ${l['ruleName']} (${formatVnd(l['unitPricePerHour'] as num)}/giờ)')),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${hhmm(DateTime.parse(l['startsAt'] as String))}–${hhmm(DateTime.parse(l['endsAt'] as String))} · ${l['ruleName']}'),
+                Text('${formatVnd(l['unitPricePerHour'] as num)}/giờ', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+              ])),
+              const SizedBox(width: Space.md),
               Text(formatVnd(l['amount'] as num)),
             ])),
-            const Divider(),
-            Row(children: [const Expanded(child: Text('Tổng (máy chủ tính khi giữ chỗ)')), Text(formatVnd(b['totalAmount'] as num), style: const TextStyle(fontWeight: FontWeight.w700))]),
-            if (b['cancellationCharge'] != null) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text('Phí hủy ghi nhận: ${formatVnd(b['cancellationCharge'] as num)} (trả tại sân / ghi nhận thủ công)')),
+            const Divider(height: Space.lg),
+            Row(children: [Expanded(child: Text('Tổng cộng', style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700))), Text(formatVnd(b['totalAmount'] as num), style: t.titleMedium?.copyWith(color: c.primary, fontWeight: FontWeight.w800))]),
+            if (b['cancellationCharge'] != null) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text('Phí hủy ghi nhận: ${formatVnd(b['cancellationCharge'] as num)} (trả tại quầy / ghi nhận thủ công)')),
           ]),
-          card('Người liên hệ', [
-            Text('${b['contactName']}', style: t.titleSmall),
-            Text('${b['contactPhone']}${b['contactMasked'] == true ? ' (đã che theo vai trò)' : ''}'),
-            if (b['note'] != null) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text('Ghi chú: ${b['note']}')),
-            if (b['closeReason'] != null) Padding(padding: const EdgeInsets.only(top: Space.xs), child: Text('Lý do: ${b['closeReason']}')),
+          DetailCard(icon: Icons.person_outline, color: AppColors.skyDeep, title: venue ? 'Khách đặt' : 'Người liên hệ', children: [
+            for (final (icon, text) in [
+              (Icons.badge_outlined, '${b['contactName']}'), (Icons.phone_outlined, '${b['contactPhone']}${b['contactMasked'] == true ? ' (đã che theo vai trò)' : ''}'),
+              if (b['note'] != null) (Icons.sticky_note_2_outlined, '${b['note']}'), if (b['closeReason'] != null) (Icons.info_outline, 'Lý do: ${reasonLabel(b['closeReason'])}'),
+            ]) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Row(children: [Icon(icon, size: 20, color: c.onSurfaceVariant), const SizedBox(width: Space.sm), Expanded(child: Text(text, style: t.bodyLarge))])),
           ]),
-          card('Chính sách áp dụng (phiên bản ${b['policy']['version']})', [for (final line in policyLines(Map<String, dynamic>.from(b['policy'] as Map))) Text('• $line')]),
-          if (b['payments'] != null) card('Tiền thu tại sân (DEMO)', [
-            const Text(demoNotice),
-            const SizedBox(height: Space.xs),
-            for (final p in (b['payments'] as List).cast<Map>()) Text('• ${paymentKindLabels[p['kind']] ?? p['kind']} ${formatVnd(p['amount'] as num)} · ${paymentMethodLabels[p['method']] ?? p['method']}${p['note'] != null ? ' — ${p['note']}' : ''}'),
-            if ((b['payments'] as List).isEmpty) const Text('Chưa ghi nhận khoản nào.') else Text('Đã thu ròng ${formatVnd(b['paymentSummary']['netPaid'] as num)} · còn phải thu ${formatVnd(b['paymentSummary']['outstanding'] as num)}.'),
+          DetailCard(icon: Icons.event_repeat, color: AppColors.violet, title: 'Hủy và đổi giờ', note: 'Chính sách phiên bản ${b['policy']['version']}, giữ nguyên từ lúc đặt. Phí hủy và tiền hoàn do sân thu/trả và ghi nhận.', children: [
+            PolicyTiers(policy: b['policy'] as Map, startsAt: DateTime.parse(b['startsAt'] as String), now: !venue && b['status'] == 'CONFIRMED' && b['cancelQuote'] is Map ? b['cancelQuote']['chargePercent'] as int : null),
+          ]),
+          if (b['payments'] != null) DetailCard(icon: Icons.payments_outlined, color: AppColors.green, title: 'Tiền đã ghi nhận (DEMO)', note: demoNotice, children: [
+            if ((b['payments'] as List).isEmpty) Text('Chưa ghi nhận khoản nào.', style: TextStyle(color: c.onSurfaceVariant)),
+            for (final p in (b['payments'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${paymentKindLabels[p['kind']] ?? p['kind']} · ${paymentMethodLabels[p['method']] ?? p['method']}'),
+                Text('${dateTimeLabel(p['at'] as String)}${p['note'] != null ? ' · ${p['note']}' : ''}', style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
+              ])),
+              const SizedBox(width: Space.md),
+              Text('${p['kind'] == 'REFUND' ? '−' : '+'}${formatVnd(p['amount'] as num)}', style: TextStyle(fontWeight: FontWeight.w700, color: p['kind'] == 'REFUND' ? c.error : null)),
+            ])),
+            if ((b['payments'] as List).isNotEmpty) ...[const Divider(height: Space.lg), Text('Đã thu ${formatVnd(b['paymentSummary']['netPaid'] as num)} · còn phải thu ${formatVnd(b['paymentSummary']['outstanding'] as num)}', style: const TextStyle(fontWeight: FontWeight.w700))],
+            if (((b['paymentSummary']['refundDue'] as num?) ?? 0) > 0) Text('Sân cần hoàn cho khách ${formatVnd(b['paymentSummary']['refundDue'] as num)}.', style: TextStyle(color: c.error, fontWeight: FontWeight.w700)),
           ]),
         ]),
         if (b['history'] != null) ...[
           const SectionHeader('Dòng thời gian'),
-          Card(child: Column(children: [
-            for (final (i, h) in (b['history'] as List).cast<Map>().indexed) ...[
-              if (i > 0) const Divider(height: 1),
-              ListTile(
-                leading: Icon(bookingIcon(h['to']), color: c.primary),
-                title: Text(h['from'] == h['to'] ? 'Đổi giờ / cập nhật' : bookingStatusLabels[h['to']] ?? '${h['to']}'),
-                subtitle: Text('${dateTimeLabel(h['at'] as String)} · ${h['actorRole'] == 'SYSTEM' ? 'Hệ thống' : h['actorRole'] == 'VENUE' ? 'Chủ sân' : 'Khách'}${h['reason'] != null ? ' — ${h['reason']}' : ''}'),
-              ),
-            ],
-          ])),
+          Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: HistoryRail(history: (b['history'] as List).cast<Map>(), iconOf: bookingIcon))),
         ],
       ],
     ]));
@@ -272,11 +291,12 @@ class _StatusBanner extends StatelessWidget {
       'HELD' => (Icons.timer_outlined, venue ? 'Khách đang điền thông tin (giữ chỗ còn ${clock(left)}).' : 'Đang giữ chỗ cho bạn ${clock(left)} nữa. Bấm "Gửi yêu cầu" để chuyển cho chủ sân.', AppColors.warning),
       'REQUESTED' => (Icons.hourglass_top, venue ? 'Khách đã gửi yêu cầu. Hãy xác nhận hoặc từ chối trước ${deadline('${b['expiresAt']}')}, quá hạn khung giờ sẽ được trả lại.'
         : 'Đã gửi. Chờ chủ sân xác nhận trước ${deadline('${b['expiresAt']}')}; quá hạn yêu cầu tự hủy và không mất phí.', AppColors.warning),
-      'CONFIRMED' => (Icons.event_available, venue ? 'Đã xác nhận. Thu tiền tại sân khi khách đến.' : 'Đã xác nhận. Đến đúng giờ và thanh toán tại sân.', AppColors.success),
+      'CONFIRMED' => (Icons.event_available, switch ((b['paymentSummary']?['outstanding'] as num?) ?? 1) { 0 => venue ? 'Đã xác nhận. Khách đã trả đủ tiền.' : 'Đã xác nhận và đã trả đủ tiền. Hẹn gặp bạn tại sân.',
+        _ => venue ? 'Đã xác nhận. Khách chưa trả đủ tiền.' : 'Đã xác nhận. Đến đúng giờ nhé.' }, AppColors.success),
       'COMPLETED' => (Icons.task_alt, 'Đã hoàn thành.', AppColors.success),
       'EXPIRED' => (Icons.timer_off_outlined, 'Đã hết hạn và khung giờ đã được trả lại.', c.onSurfaceVariant),
-      'REJECTED' => (Icons.block, 'Chủ sân đã từ chối${b['closeReason'] != null ? ': ${b['closeReason']}' : '.'}', c.error),
-      'CANCELLED' => (Icons.event_busy, 'Đã hủy${b['closeReason'] != null ? ': ${b['closeReason']}' : '.'}', c.onSurfaceVariant),
+      'REJECTED' => (Icons.block, 'Chủ sân đã từ chối${b['closeReason'] != null ? ': ${reasonLabel(b['closeReason'])}' : '.'}', c.error),
+      'CANCELLED' => (Icons.event_busy, 'Đã hủy${b['closeReason'] != null ? ': ${reasonLabel(b['closeReason'])}' : '.'}', c.onSurfaceVariant),
       'NO_SHOW' => (Icons.person_off_outlined, 'Khách không đến.', c.error),
       _ => (Icons.info_outline, '${b['status']}', c.onSurfaceVariant),
     };

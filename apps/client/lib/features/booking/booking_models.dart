@@ -8,12 +8,15 @@ const bookingStatusLabels = {
   'CANCELLED': 'Đã hủy', 'REJECTED': 'Bị từ chối', 'NO_SHOW': 'Khách không đến',
 };
 const slotStatusLabels = {'AVAILABLE': 'Còn trống', 'HELD': 'Đang được giữ', 'BOOKED': 'Đã đặt', 'MAINTENANCE': 'Bảo trì', 'MATCH': 'Trận đấu giải', 'PAST': 'Đã qua', 'UNPRICED': 'Chưa có giá'};
-/// Labels for any stored record (older demo data may hold a deposit). New records: pay at the venue only (owner decision 15/12/2026).
-const paymentKindLabels = {'DEPOSIT': 'Đặt cọc', 'PAYMENT': 'Thu tại sân', 'REFUND': 'Hoàn tiền'};
-const paymentMethodLabels = {'CASH': 'Tiền mặt', 'BANK_TRANSFER_MANUAL': 'Chuyển khoản tại sân', 'SIMULATED': 'Mô phỏng'};
+/// Labels for any stored record (older demo data may hold a deposit). New records: pay at the counter or by VietQR (owner decision 23/12/2026).
+const paymentKindLabels = {'DEPOSIT': 'Đặt cọc', 'PAYMENT': 'Thu tiền', 'REFUND': 'Hoàn tiền'};
+const paymentMethodLabels = {'CASH': 'Tiền mặt', 'VIETQR': 'VietQR', 'BANK_TRANSFER_MANUAL': 'Chuyển khoản khác', 'SIMULATED': 'Mô phỏng'};
 const recordPaymentKinds = ['PAYMENT', 'REFUND'];
-const recordPaymentMethods = ['CASH', 'BANK_TRANSFER_MANUAL'];
-const demoNotice = 'DỮ LIỆU DEMO: thanh toán tại sân, chủ sân ghi nhận thủ công; không có thanh toán trực tuyến.';
+const recordPaymentMethods = ['CASH', 'VIETQR', 'BANK_TRANSFER_MANUAL'];
+String payLabel(bool vietQr) => vietQr ? 'Tại quầy hoặc VietQR' : 'Thanh toán tại quầy';
+/// Same rule as the server: the booking code without dashes.
+String transferContent(String code) => code.toUpperCase().replaceAll(RegExp('[^A-Z0-9]'), '');
+const demoNotice = 'DỮ LIỆU DEMO: khách trả tại quầy hoặc chuyển khoản VietQR; sân tự kiểm tra tài khoản và ghi nhận, hệ thống không tự đối soát.';
 
 /// Venue-local time. The product runs in one timezone (Asia/Ho_Chi_Minh, UTC+7, no DST), like the rest of the client.
 DateTime venueTime(DateTime instant) => instant.toUtc().add(const Duration(hours: 7));
@@ -85,7 +88,7 @@ List<String> policyLines(Map<String, dynamic> policy) {
   }
   final min = policy['rescheduleMinHoursBefore'], max = policy['maxReschedules'];
   if (min != null && max != null) lines.add(max == 0 ? 'Không cho đổi giờ.' : 'Đổi giờ: trước ít nhất $min giờ, tối đa $max lần.');
-  lines.add('Phí chỉ được ghi nhận thủ công, không có thanh toán trực tuyến.');
+  lines.add('Phí hủy và tiền hoàn do sân thu/trả và ghi nhận.');
   return lines;
 }
 

@@ -1,7 +1,7 @@
 name: footleague_client
 description: FootLeague Web and Android client.
 publish_to: none
-version: 1.0.7+8
+version: 1.0.8+9
 environment:
   sdk: '>=3.9.2 <3.10.0'
   flutter: '3.35.4'
@@ -22,6 +22,7 @@ dependencies:
   image_picker: ^1.2.2
   google_sign_in_android: ^7.2.11
   google_sign_in_platform_interface: ^3.1.0
+  qr_flutter: 4.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

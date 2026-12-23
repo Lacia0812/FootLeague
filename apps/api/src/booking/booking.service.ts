@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AuthStore } from '../auth/store';
 import { Permissions } from '../auth/permissions';
 import { Identity } from '../auth/sessions';
@@ -7,7 +7,7 @@ import { AuthError, object, uuid } from '../auth/input';
 import { ResourcesService } from '../scheduling/resources.service';
 import { CancellationPolicy, NoPriceError, cancellationCharge, localParts, quote, zonedMs } from './pricing';
 import { PoolClient } from 'pg';
-import { Access, BookingSupport, HOLD_MINUTES, MAX_ACTIVE_HOLDS, Q, Row, bookingCode, conflict, weekHours, denied, instant, int, invalid, ms, notFound, phone, string, ymd } from './booking.support';
+import { Access, BookingSupport, QR_STATUSES, amountDue, vietQrOf, HOLD_MINUTES, MAX_ACTIVE_HOLDS, Q, Row, bookingCode, conflict, weekHours, denied, instant, int, invalid, ms, notFound, phone, string, ymd } from './booking.support';
 
 const MONEY_FIELDS_IGNORED = ['price', 'amount', 'totalAmount']; // accepted and deliberately never read: the server prices every booking
 /** Pending states occupy the slot until expires_at: HELD (customer filling the form, 10 min) and REQUESTED (waiting for the venue). */
@@ -64,7 +64,7 @@ export class BookingService {
       if (date) { const day = await this.support.daySlots(v, date); availableSlots = day.pitches.reduce((n, p) => n + p.slots.filter(s => s.status === 'AVAILABLE').length, 0); }
       if (onlyAvailable && !availableSlots) continue;
       out.push({ id: v.id, name: v.name, area: v.area, address: v.address, amenities: v.amenities, contactPhone: v.contact_phone, pitchCount: v.pitch_count, fromPricePerHour: Number(v.from_price), toPricePerHour: Number(v.to_price),
-        openMinute: v.open_minute, closeMinute: v.close_minute, weeklyHours: weekHours(v), slotMinutes: v.slot_minutes, availableSlots });
+        openMinute: v.open_minute, closeMinute: v.close_minute, weeklyHours: weekHours(v), slotMinutes: v.slot_minutes, availableSlots, acceptsVietQr: v.bank_bin !== null });
     }
     return { venues: out, date };
   }
@@ -81,7 +81,7 @@ export class BookingService {
     const rules = (await this.store.pool.query('SELECT id,name,pitch_id,days_of_week,start_minute,end_minute,min_duration_minutes,price_per_hour FROM price_rules WHERE venue_id=$1 AND active ORDER BY priority DESC,start_minute,id', [v.id])).rows
       .map(r => ({ id: r.id, name: r.name, pitchId: r.pitch_id, daysOfWeek: r.days_of_week, startMinute: r.start_minute, endMinute: r.end_minute, minDurationMinutes: r.min_duration_minutes, pricePerHour: Number(r.price_per_hour) }));
     return { id: v.id, name: v.name, area: v.area, address: v.address, description: v.description, amenities: v.amenities, contactPhone: v.contact_phone, timezone: v.timezone, openMinute: v.open_minute, closeMinute: v.close_minute, weeklyHours: weekHours(v), slotMinutes: v.slot_minutes,
-      pitches, priceRules: rules, cancellationPolicy: { version: v.policy_version, publishedAt: v.policy_published_at, ...v.cancellation_policy }, holdMinutes: HOLD_MINUTES, autoConfirm: v.auto_confirm };
+      pitches, priceRules: rules, cancellationPolicy: { version: v.policy_version, publishedAt: v.policy_published_at, ...v.cancellation_policy }, holdMinutes: HOLD_MINUTES, autoConfirm: v.auto_confirm, acceptsVietQr: v.bank_bin !== null };
   }
 
   async slots(venueId: string, q: Row) {
@@ -276,12 +276,16 @@ export class BookingService {
     const toCustomer = role !== 'CUSTOMER' && to !== 'HELD' && !(to === 'CONFIRMED' && role === 'SYSTEM'); // auto-confirm is reported on the request itself
     if (!toVenue && !toCustomer) return;
     const event = to === b.status ? 'BOOKING_RESCHEDULED' : role === 'CUSTOMER' && to === 'CANCELLED' ? 'BOOKING_CANCELLED_BY_CUSTOMER' : `BOOKING_${to}`;
-    const v = (await c.query('SELECT name,organization_id FROM venues WHERE id=$1', [b.venue_id])).rows[0];
-    const users: string[] = toCustomer ? [b.customer_id] : (await c.query(`SELECT DISTINCT r.user_id FROM role_bindings r JOIN users u ON u.id=r.user_id AND u.status='ACTIVE'
-      WHERE r.revoked_at IS NULL AND ((r.scope_type='VENUE' AND r.venue_id=$1 AND r.role IN ('VENUE_OWNER','VENUE_STAFF')) OR (r.scope_type='ORGANIZATION' AND r.role='ORGANIZER' AND r.organization_id=$2))`, [b.venue_id, v.organization_id])).rows.map(r => r.user_id as string);
+    const v = (await c.query('SELECT name FROM venues WHERE id=$1', [b.venue_id])).rows[0];
+    const users: string[] = toCustomer ? [b.customer_id] : await this.venueUsers(c, b.venue_id);
     const payload = JSON.stringify({ code: b.code, venueName: v.name, startsAt: new Date(now.starts_at).toISOString(), endsAt: new Date(now.ends_at).toISOString(), reason: role === 'SYSTEM' && to !== 'EXPIRED' ? '' : reason });
     for (const u of users) if (u !== actorId)
       await c.query(`INSERT INTO notifications(user_id,dedupe_key,event_type,target_type,target_id,payload) VALUES($1,$2,$3,'BOOKING',$4,$5) ON CONFLICT(user_id,dedupe_key) DO NOTHING`, [u, `booking:${b.id}:${version}`, event, b.id, payload]);
+  }
+  /** Venue roles + organizers of the owning organization. */
+  private async venueUsers(c: Q, venueId: string): Promise<string[]> {
+    return (await c.query(`SELECT DISTINCT r.user_id FROM role_bindings r JOIN users u ON u.id=r.user_id AND u.status='ACTIVE' JOIN venues v ON v.id=$1
+      WHERE r.revoked_at IS NULL AND ((r.scope_type='VENUE' AND r.venue_id=v.id AND r.role IN ('VENUE_OWNER','VENUE_STAFF')) OR (r.scope_type='ORGANIZATION' AND r.role='ORGANIZER' AND r.organization_id=v.organization_id))`, [venueId])).rows.map(r => r.user_id as string);
   }
   private release = (c: Q, id: string) => c.query('UPDATE resource_reservations SET active=false WHERE booking_id=$1 AND active', [id]);
   private expected(input: Row, b: Row) {
@@ -429,7 +433,7 @@ export class BookingService {
   async recordPayment(identity: Identity, id: string, input: unknown, idemKey: string | undefined, requestId: string) {
     const body = object(input, ['kind', 'amount', 'method', 'note']); const key = this.key(idemKey);
     if (!['DEPOSIT', 'PAYMENT', 'REFUND'].includes(body.kind as string)) throw invalid('kind', 'DEPOSIT, PAYMENT or REFUND');
-    if (!['CASH', 'BANK_TRANSFER_MANUAL', 'SIMULATED'].includes(body.method as string)) throw invalid('method', 'CASH, BANK_TRANSFER_MANUAL or SIMULATED');
+    if (!['CASH', 'BANK_TRANSFER_MANUAL', 'VIETQR', 'SIMULATED'].includes(body.method as string)) throw invalid('method', 'CASH, BANK_TRANSFER_MANUAL, VIETQR or SIMULATED');
     const kind = body.kind as string; const method = body.method as string; const amount = int(body.amount, 'amount', 1, 100_000_000);
     const note = body.note === undefined || body.note === null ? null : string(body.note, 'note', 0, 300).trim() || null;
     const hash = createHash('sha256').update(JSON.stringify([id, kind, amount, method, note])).digest('hex');
@@ -438,13 +442,57 @@ export class BookingService {
       return this.idempotent(c, identity.userId, 'BOOKING_PAYMENT', key, hash, async () => {
         if (!['CONFIRMED', 'COMPLETED', 'NO_SHOW', 'CANCELLED'].includes(b.status)) throw conflict('BOOKING_STATE_INVALID', `Payments are recorded on confirmed or closed bookings (now ${b.status})`);
         const net = Number((await c.query("SELECT COALESCE(sum(CASE WHEN kind='REFUND' THEN -amount ELSE amount END),0) AS n FROM manual_payment_records WHERE booking_id=$1", [id])).rows[0].n);
-        const due = b.status === 'CANCELLED' ? Number(b.cancellation_charge ?? 0) : Number(b.total_amount);
+        // P23.05: money the customer reported before cancelling / moving to a cheaper slot did arrive: it may be recorded in full, then refunded.
+        const reported = method === 'VIETQR' && kind !== 'REFUND' && b.transfer_reported_at ? Number(b.transfer_reported_amount) : null;
+        const due = Math.max(amountDue(b), reported === null ? 0 : net + reported);
         if (kind !== 'REFUND' && net + amount > Math.max(due, 0)) throw invalid('amount', `Recorded payments would exceed the amount due (${due})`, 'PAYMENT_EXCEEDS_DUE');
         if (kind === 'REFUND' && amount > net) throw invalid('amount', `Refund exceeds the net recorded payments (${net})`, 'REFUND_EXCEEDS_PAID');
         await c.query('INSERT INTO manual_payment_records(booking_id,kind,amount,method,note,recorded_by) VALUES($1,$2,$3,$4,$5,$6)', [id, kind, amount, method, note, identity.userId]);
         await this.permissions.audit(c, identity.userId, 'BOOKING_PAYMENT_RECORDED', 'booking', id, null, { kind, amount, method, demo: true }, 'Manual demo record', requestId);
+        if (method === 'VIETQR' && kind !== 'REFUND') {
+          await c.query('UPDATE bookings SET transfer_reported_at=NULL,transfer_reported_amount=NULL WHERE id=$1', [id]);
+          await this.notifyTransfer(c, b, 'BOOKING_TRANSFER_CONFIRMED', [b.customer_id], identity.userId, { amount });
+        }
         return this.support.present(c, (await this.support.load(c, id))!, 'VENUE', who.access, true);
       });
+    });
+  }
+
+  // ---------- P23.05: VietQR transfer claims ----------
+
+  private async notifyTransfer(c: Q, b: Row, event: string, users: string[], actorId: string, extra: Row) {
+    const payload = JSON.stringify({ code: b.code, venueName: b.venue_name, startsAt: new Date(b.starts_at).toISOString(), endsAt: new Date(b.ends_at).toISOString(), ...extra });
+    for (const u of users) if (u !== actorId)
+      await c.query("INSERT INTO notifications(user_id,dedupe_key,event_type,target_type,target_id,payload) VALUES($1,$2,$3,'BOOKING',$4,$5) ON CONFLICT(user_id,dedupe_key) DO NOTHING", [u, `booking-transfer:${randomUUID()}`, event, b.id, payload]);
+  }
+
+  /** The customer says the transfer was made. Only a claim: nothing counts as paid until the venue records it. Repeating it changes nothing. */
+  async reportTransfer(identity: Identity, id: string, requestId: string) {
+    return this.act(identity, id, async (c, b, who) => {
+      if (!who.customer) throw denied();
+      if (!b.transfer_reported_at) {
+        if (!QR_STATUSES.includes(b.status)) throw conflict('BOOKING_STATE_INVALID', `Transfers are reported on confirmed bookings (now ${b.status})`);
+        const net = Number((await c.query("SELECT COALESCE(sum(CASE WHEN kind='REFUND' THEN -amount ELSE amount END),0) AS n FROM manual_payment_records WHERE booking_id=$1", [id])).rows[0].n);
+        const qr = vietQrOf(b, amountDue(b) - net);
+        if (!qr) throw conflict('VIETQR_UNAVAILABLE', 'Nothing to transfer, or the venue has no bank account');
+        await c.query('UPDATE bookings SET transfer_reported_at=clock_timestamp(),transfer_reported_amount=$2 WHERE id=$1', [id, qr.amount]);
+        await this.permissions.audit(c, identity.userId, 'BOOKING_TRANSFER_REPORTED', 'booking', id, null, { amount: qr.amount }, 'Customer reported a transfer', requestId);
+        await this.notifyTransfer(c, b, 'BOOKING_TRANSFER_REPORTED', await this.venueUsers(c, b.venue_id), identity.userId, { amount: qr.amount });
+      }
+      return this.support.present(c, (await this.support.load(c, id))!, 'CUSTOMER', null, true);
+    });
+  }
+
+  /** The venue looked and the money is not there: clear the claim and tell the customer why, so they can check and report again. */
+  async declineTransfer(identity: Identity, id: string, input: unknown, requestId: string) {
+    const reason = string(object(input, ['reason']).reason, 'reason', 3, 300).trim();
+    return this.act(identity, id, async (c, b, who) => {
+      if (!who.access) throw denied();
+      if (!b.transfer_reported_at) throw conflict('TRANSFER_NOT_REPORTED', 'No reported transfer is waiting');
+      await c.query('UPDATE bookings SET transfer_reported_at=NULL,transfer_reported_amount=NULL WHERE id=$1', [id]);
+      await this.permissions.audit(c, identity.userId, 'BOOKING_TRANSFER_DECLINED', 'booking', id, { amount: Number(b.transfer_reported_amount) }, null, reason, requestId);
+      await this.notifyTransfer(c, b, 'BOOKING_TRANSFER_DECLINED', [b.customer_id], identity.userId, { reason });
+      return this.support.present(c, (await this.support.load(c, id))!, 'VENUE', who.access, true);
     });
   }
 }

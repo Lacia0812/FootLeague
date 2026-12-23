@@ -29,14 +29,6 @@ class _PlayerTile extends StatelessWidget {
   }
 }
 
-Widget _stat(BuildContext context, String value, String label) {
-  final t = Theme.of(context).textTheme; final c = Theme.of(context).colorScheme;
-  return Container(padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: Space.sm), decoration: BoxDecoration(color: c.surfaceContainerHighest.withValues(alpha: .6), borderRadius: BorderRadius.circular(12)), child: Column(children: [
-    Text(value, style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-    Text(label, style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-  ]));
-}
-
 /// W05: one registration. Managers edit the roster and submit; organizers review and decide. Buttons mirror, never replace, server rules.
 class RegistrationPage extends ConsumerStatefulWidget {
   const RegistrationPage({super.key, required this.id});
@@ -117,21 +109,17 @@ class _RegistrationPageState extends ConsumerState<RegistrationPage> with ApiPag
         if (notice != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Semantics(liveRegion: true, child: NoticeBanner(notice!))),
         if (reg != null) ...[
           const SizedBox(height: Space.sm),
-          Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TeamCrest(name: '${reg['teamName']}', size: 56), const SizedBox(width: Space.md),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('${reg['teamName']}', style: t.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              Text('Hồ sơ đăng ký ${reg['seasonName']}', style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
-              const SizedBox(height: Space.sm),
-              // Keyed by status/version: Flutter Web drops an updated text node from the
-              // semantics DOM, so a changed status gets a fresh node instead (P20).
-              Semantics(key: ValueKey('${reg['status']}-${reg['submissionVersion']}-${reg['exceptionGranted']}'), container: true, child: Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [StatusBadge(registrationLabels[reg['status']] ?? '${reg['status']}', tone: registrationTone(reg['status'] as String?)), StatusBadge('Lần nộp ${reg['submissionVersion']}', icon: Icons.upload_file), if (reg['exceptionGranted'] == true) const StatusBadge('Có ngoại lệ BTC', tone: BadgeTone.accent, icon: Icons.gpp_maybe_outlined)])),
-              if (reg['reason'] != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.comment_outlined, size: 18, color: c.onSurfaceVariant), const SizedBox(width: 6), Expanded(child: Text('Lý do: ${reg['reason']}')),
-              ])),
+          BannerCard(crest: TeamCrest(name: '${reg['teamName']}', size: 60), title: '${reg['teamName']}', subtitle: 'Hồ sơ đăng ký ${reg['seasonName']}',
+            trailing: Semantics(container: true, child: Column(children: [
+              Text('${editable ? _selected.length : roster.length}', style: t.headlineMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+              Text('cầu thủ', style: t.bodySmall?.copyWith(color: Colors.white.withValues(alpha: .85))),
             ])),
-            _stat(context, '${editable ? _selected.length : roster.length}', 'cầu thủ'),
-          ]))),
+            // Keyed by status/version: Flutter Web drops an updated text node from the
+            // semantics DOM, so a changed status gets a fresh node instead (P20).
+            chips: [Semantics(key: ValueKey('${reg['status']}-${reg['submissionVersion']}-${reg['exceptionGranted']}'), container: true, child: Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [StatusBadge(registrationLabels[reg['status']] ?? '${reg['status']}', tone: registrationTone(reg['status'] as String?)), StatusBadge('Lần nộp ${reg['submissionVersion']}', icon: Icons.upload_file), if (reg['exceptionGranted'] == true) const StatusBadge('Có ngoại lệ BTC', tone: BadgeTone.accent, icon: Icons.gpp_maybe_outlined)]))],
+            below: reg['reason'] == null ? null : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.comment_outlined, size: 18, color: c.onSurfaceVariant), const SizedBox(width: 6), Expanded(child: Text('Lý do: ${reg['reason']}')),
+            ])),
           if (actions?['selfReviewBlocked'] == true)
             const NoticeBanner('Bạn quản lý đội này nên không thể tự duyệt hồ sơ. Một thành viên khác của Ban tổ chức cần duyệt.', error: false),
           if (canDecide || canException) Card(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

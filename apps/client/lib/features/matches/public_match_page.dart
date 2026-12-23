@@ -104,6 +104,8 @@ class _PublicMatchPageState extends ConsumerState<PublicMatchPage> {
     final status = '${d['status']}'; final live = status == 'LIVE'; final score = d['score'] as Map; final extra = score['extra'] as Map?;
     final events = ((d['events'] as List?) ?? const []).cast<Map>();
     final soft = Colors.white.withValues(alpha: .75);
+    // Before kick-off a 0–0 would read as a real score: show the kick-off time from the published schedule instead.
+    final started = d['startedAt'] != null || status != 'SCHEDULED'; final kick = shortDate(d['scheduledAt'] as String?, time: true);
     // Scorers under the team the goal counts for; an own goal is listed for the opponent.
     Widget team(String name, String side) => Expanded(child: Reveal(duration: const Duration(milliseconds: 700), builder: (_, v) => Opacity(opacity: v, child: Transform.translate(offset: Offset((side == 'HOME' ? -60 : 60) * (1 - v), 0), child: Column(children: [
       Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: TeamCrest(name: name, size: phone ? 52 : 64)), const SizedBox(height: Space.sm),
@@ -126,13 +128,19 @@ class _PublicMatchPageState extends ConsumerState<PublicMatchPage> {
           Padding(padding: EdgeInsets.symmetric(horizontal: phone ? Space.sm : Space.md, vertical: Space.sm), child: Column(children: [
             _LivePulse(on: live, child: Container(padding: EdgeInsets.symmetric(horizontal: phone ? 10 : 18, vertical: 8),
               decoration: BoxDecoration(color: live ? AppColors.live : Colors.white.withValues(alpha: .1), borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.white.withValues(alpha: .18))),
-              child: Semantics(label: 'Tỷ số', child: _FlipScore(scoreText(total),  scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: phone ? 1 : 1.2), style: (phone ? t.headlineMedium : t.displaySmall)?.copyWith(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white, fontWeight: FontWeight.w800))))),
+              child: !started ? Column(children: [
+                Text(kick.isEmpty ? 'VS' : kick.split(' ').last, style: (phone ? t.headlineSmall : t.headlineMedium)?.copyWith(color: Colors.white, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
+                if (kick.isNotEmpty) Text(kick.split(' ').first, style: t.bodySmall?.copyWith(color: soft)),
+              ]) : Semantics(label: 'Tỷ số', child: _FlipScore(scoreText(total),  scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: phone ? 1 : 1.2), style: (phone ? t.headlineMedium : t.displaySmall)?.copyWith(fontFeatures: const [FontFeature.tabularFigures()], color: Colors.white, fontWeight: FontWeight.w800))))),
             if (extra != null && (extra['home'] as int) + (extra['away'] as int) > 0) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('Tính cả hiệp phụ', style: t.bodySmall?.copyWith(color: soft))),
             if (score['shootout'] != null) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Text('Luân lưu ${scoreText(score['shootout'] as Map)}', style: t.bodyMedium?.copyWith(color: const Color(0xffffd2b0), fontWeight: FontWeight.w700))),
           ])),
           team('${d['awayName']}', 'AWAY'),
         ]),
-        if (status != 'CONFIRMED') Padding(padding: const EdgeInsets.only(top: Space.lg), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (!started && d['place'] != null) Padding(padding: const EdgeInsets.only(top: Space.lg), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.place_outlined, size: 16, color: soft), const SizedBox(width: Space.xs), Flexible(child: Text('${d['place']}', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: soft))),
+        ])),
+        if (started && status != 'CONFIRMED') Padding(padding: const EdgeInsets.only(top: Space.lg), child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(Icons.info_outline, size: 16, color: soft), const SizedBox(width: Space.xs),
           Flexible(child: Text('Tỷ số trực tiếp là tạm thời cho đến khi BTC duyệt kết quả.', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: soft))),
         ])),

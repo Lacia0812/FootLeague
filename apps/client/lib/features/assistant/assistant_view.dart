@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_theme.dart';
+import '../../shared/ui/ui.dart';
 import 'assistant_controller.dart';
 import 'assistant_models.dart';
 
@@ -70,11 +70,18 @@ class _AssistantChatState extends ConsumerState<AssistantChat> {
       ),
       Expanded(child: s.entries.isEmpty
         ? ListView(padding: const EdgeInsets.all(Space.md), children: [
-            Text('Hỏi về lịch thi đấu, kết quả, bảng xếp hạng, thống kê hoặc điều lệ. Trợ lý chỉ tra cứu và giải thích, không thay đổi dữ liệu.', style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: Space.md),
+            Card(clipBehavior: Clip.antiAlias, child: TicketBackdrop(child: Padding(padding: const EdgeInsets.all(Space.lg), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: Colors.white.withValues(alpha: .16), shape: BoxShape.circle), child: const Icon(Icons.auto_awesome, color: Colors.white)), const SizedBox(width: Space.md),
+                Expanded(child: Text('Bạn muốn hỏi gì?', style: text.titleLarge?.copyWith(color: Colors.white, fontWeight: FontWeight.w800))),
+              ]),
+              const SizedBox(height: Space.sm),
+              Text('Hỏi về lịch thi đấu, kết quả, bảng xếp hạng, thống kê hoặc điều lệ. Trợ lý chỉ tra cứu và giải thích, không thay đổi dữ liệu.', style: text.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: .85))),
+            ])))),
+            const SizedBox(height: Space.lg),
             Text('Gợi ý', style: text.titleSmall),
             const SizedBox(height: Space.xs),
-            Wrap(spacing: Space.xs, runSpacing: Space.xs, children: [for (final q in _suggestions(s.topic)) ActionChip(label: Text(q), onPressed: s.sending ? null : () => _send(q))]),
+            for (final q in _suggestions(s.topic)) Padding(padding: const EdgeInsets.only(bottom: Space.xs), child: Card(child: ListTile(leading: Icon(Icons.chat_bubble_outline, color: scheme.primary), title: Text(q), trailing: const Icon(Icons.north_east, size: 18), enabled: !s.sending, onTap: () => _send(q)))),
           ])
         : ListView.builder(controller: _scroll, padding: const EdgeInsets.all(Space.md), itemCount: s.entries.length, itemBuilder: (context, i) {
             final e = s.entries[i]; final last = i == s.entries.length - 1;

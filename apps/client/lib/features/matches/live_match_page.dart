@@ -148,6 +148,8 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
         : Row(spacing: Space.md, children: [const Expanded(child: message), button])));
   }
 
+  Widget _crest(String name) => Container(padding: const EdgeInsets.all(4), decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle), child: TeamCrest(name: name, size: 60));
+
   @override
   Widget build(BuildContext context) {
     final d = _d; final squad = ((d?['squad'] as List?) ?? const []).cast<Map>();
@@ -162,7 +164,7 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
         if (notice != null) NoticeBanner(notice!, error: true),
         if (d != null) ...[
           const SizedBox(height: Space.sm),
-          Card(child: Padding(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.md : Space.xl, vertical: Space.xl), child: Column(children: [
+          Card(clipBehavior: Clip.antiAlias, child: HeroBackdrop(child: Padding(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.md : Space.xl, vertical: Space.xl), child: Column(children: [
           Wrap(alignment: WrapAlignment.center, spacing: Space.sm, runSpacing: Space.sm, children: [
             if (d['status'] == 'LIVE') LiveIndicator(minute: _phaseText[d['phase']]) else StatusBadge(matchStatusLabels[d['status']] ?? 'Chưa rõ trạng thái', tone: StatusBadge.toneForMatch(d['status'] as String?)),
             if (d['paused'] == true) const StatusBadge('Tạm dừng', tone: BadgeTone.warning, icon: Icons.pause),
@@ -170,20 +172,20 @@ class _LiveMatchPageState extends ConsumerState<LiveMatchPage> with ApiPage {
           ]),
           const SizedBox(height: Space.lg),
           Row(children: [
-            Expanded(child: Column(children: [TeamCrest(name: '${d['homeName']}', size: 60), const SizedBox(height: Space.sm), Text('${d['homeName']}', textAlign: TextAlign.center, style: (MediaQuery.sizeOf(context).width < Breakpoints.compact ? t.labelLarge : t.titleMedium)?.copyWith(fontWeight: FontWeight.w700))])),
+            Expanded(child: Column(children: [_crest('${d['homeName']}'), const SizedBox(height: Space.sm), Text('${d['homeName']}', textAlign: TextAlign.center, style: (MediaQuery.sizeOf(context).width < Breakpoints.compact ? t.labelLarge : t.titleMedium)?.copyWith(color: Colors.white, fontWeight: FontWeight.w700))])),
             Column(children: [
-              Semantics(label: 'Tỷ số tạm thời: ${scoreText(((d['score'] as Map)['regular']) as Map)}', excludeSemantics: true, child: Container(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.sm : Space.lg, vertical: Space.sm), decoration: BoxDecoration(color: c.inverseSurface, borderRadius: BorderRadius.circular(14)),
-                child: Text(scoreText(((d['score'] as Map)['regular']) as Map), style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: c.onInverseSurface, fontFeatures: const [FontFeature.tabularFigures()])))),
+              Semantics(label: 'Tỷ số tạm thời: ${scoreText(((d['score'] as Map)['regular']) as Map)}', excludeSemantics: true, child: Container(padding: EdgeInsets.symmetric(horizontal: MediaQuery.sizeOf(context).width < Breakpoints.compact ? Space.sm : Space.lg, vertical: Space.sm), decoration: BoxDecoration(color: d['status'] == 'LIVE' ? AppColors.live : Colors.white.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.white.withValues(alpha: .2))),
+                child: Text(scoreText(((d['score'] as Map)['regular']) as Map), style: t.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()])))),
               const SizedBox(height: Space.xs),
-              Text('${_phaseText[d['phase']] ?? 'Chưa xác định'}${d['paused'] == true ? ' (tạm dừng)' : ''}', textAlign: TextAlign.center, style: t.titleSmall),
-              if (((d['score'] as Map)['extra'] as Map)['home'] + ((d['score'] as Map)['extra'] as Map)['away'] > 0) Text('Hiệp phụ: ${scoreText((d['score'] as Map)['extra'] as Map)}'),
-              if ((d['score'] as Map)['shootout'] != null) Text('Luân lưu: ${scoreText((d['score'] as Map)['shootout'] as Map)}'),
+              Text('${_phaseText[d['phase']] ?? 'Chưa xác định'}${d['paused'] == true ? ' (tạm dừng)' : ''}', textAlign: TextAlign.center, style: t.titleSmall?.copyWith(color: Colors.white)),
+              if (((d['score'] as Map)['extra'] as Map)['home'] + ((d['score'] as Map)['extra'] as Map)['away'] > 0) Text('Hiệp phụ: ${scoreText((d['score'] as Map)['extra'] as Map)}', style: const TextStyle(color: Colors.white)),
+              if ((d['score'] as Map)['shootout'] != null) Text('Luân lưu: ${scoreText((d['score'] as Map)['shootout'] as Map)}', style: const TextStyle(color: Colors.white)),
             ]),
-            Expanded(child: Column(children: [TeamCrest(name: '${d['awayName']}', size: 60), const SizedBox(height: Space.sm), Text('${d['awayName']}', textAlign: TextAlign.center, style: (MediaQuery.sizeOf(context).width < Breakpoints.compact ? t.labelLarge : t.titleMedium)?.copyWith(fontWeight: FontWeight.w700))])),
+            Expanded(child: Column(children: [_crest('${d['awayName']}'), const SizedBox(height: Space.sm), Text('${d['awayName']}', textAlign: TextAlign.center, style: (MediaQuery.sizeOf(context).width < Breakpoints.compact ? t.labelLarge : t.titleMedium)?.copyWith(color: Colors.white, fontWeight: FontWeight.w700))])),
           ]),
           const SizedBox(height: Space.md),
-          Text('Đây là số liệu trực tiếp chưa chính thức; chỉ kết quả được BTC duyệt mới vào bảng xếp hạng.', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: c.onSurfaceVariant)),
-          ]))),
+          Text('Đây là số liệu trực tiếp chưa chính thức; chỉ kết quả được BTC duyệt mới vào bảng xếp hạng.', textAlign: TextAlign.center, style: t.bodySmall?.copyWith(color: Colors.white.withValues(alpha: .75))),
+          ])))),
           for (final a in (d['alerts'] as List).cast<Map>()) Padding(padding: const EdgeInsets.only(top: Space.sm), child: Container(padding: const EdgeInsets.all(Space.md), decoration: BoxDecoration(color: Theme.of(context).colorScheme.errorContainer, borderRadius: BorderRadius.circular(12)),
             child: Text(_alertText(d, a), style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer)))),
           if (!done && commands.isNotEmpty) ...[

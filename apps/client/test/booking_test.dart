@@ -8,6 +8,7 @@ import 'package:footleague_client/core/network/api_client.dart';
 import 'package:footleague_client/core/network/public_cache.dart';
 import 'package:footleague_client/features/booking/booking_models.dart';
 import 'package:footleague_client/features/booking/venues_pages.dart';
+import 'package:footleague_client/features/booking/vietqr_card.dart';
 import 'package:footleague_client/shared/back_override.dart';
 
 Slot slot(int hour, String status, {int? price, int minute = 0}) {
@@ -54,7 +55,7 @@ void main() {
 
   test('policy summary, actions per role/status and venue-ops entry gating', () {
     final lines = policyLines({'tiers': [{'minHoursBefore': 0, 'chargePercent': 100}, {'minHoursBefore': 48, 'chargePercent': 0}, {'minHoursBefore': 24, 'chargePercent': 50}], 'rescheduleMinHoursBefore': 12, 'maxReschedules': 1});
-    expect(lines.first, 'Hủy trước ít nhất 48 giờ: phí 0%'); expect(lines[1], contains('24 giờ')); expect(lines[2], contains('100%')); expect(lines.last, contains('không có thanh toán trực tuyến'));
+    expect(lines.first, 'Hủy trước ít nhất 48 giờ: phí 0%'); expect(lines[1], contains('24 giờ')); expect(lines[2], contains('100%')); expect(lines.last, contains('do sân thu/trả và ghi nhận'));
     expect(policyLines({'tiers': [], 'rescheduleMinHoursBefore': 0, 'maxReschedules': 0}), contains('Không cho đổi giờ.'));
 
     final future = DateTime.now().add(const Duration(days: 3)).toUtc().toIso8601String(); final past = DateTime.now().subtract(const Duration(hours: 2)).toUtc().toIso8601String();
@@ -104,11 +105,11 @@ void main() {
     expect(find.text('Chưa chọn khung giờ.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('slot-p1-0'))); await tester.pump(); await tester.tap(find.byKey(const ValueKey('slot-p1-1'))); await tester.pump();
     expect(find.textContaining('08:00 – 10:00'), findsOneWidget); expect(find.textContaining('Ước tính 400.000 ₫'), findsOneWidget); expect(find.textContaining('máy chủ tính'), findsWidgets);
-    expect(find.textContaining('Hủy sát giờ'), findsOneWidget);
+    expect(find.text('Hủy bất kỳ lúc nào'), findsOneWidget); expect(find.text('Phí 100%'), findsOneWidget); expect(find.text('Không cho đổi giờ.'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('slot-p1-2')), warnIfMissed: false); await tester.pump();
     expect(find.textContaining('08:00 – 10:00'), findsOneWidget, reason: 'tapping a booked slot does not change the selection');
     await tester.tap(find.text('Đặt khung giờ này')); await tester.pumpAndSettle();
-    expect(find.text('Đăng nhập để gửi yêu cầu'), findsOneWidget); expect(find.textContaining('Chủ sân sẽ xác nhận hoặc từ chối'), findsOneWidget); expect(find.text('Thanh toán tại sân'), findsWidgets);
+    expect(find.text('Đăng nhập để gửi yêu cầu'), findsOneWidget); expect(find.textContaining('Chủ sân sẽ xác nhận hoặc từ chối'), findsOneWidget); expect(find.text('Thanh toán tại quầy'), findsWidgets);
     await tester.binding.setSurfaceSize(null);
   });
 
@@ -143,5 +144,23 @@ void main() {
     expect(reportRangeLabel('2026-12-09', '2026-12-15'), '09/12 – 15/12/2026');
     expect(reportRangeLabel('2025-12-20', '2026-01-05'), '20/12/2025 – 05/01/2026');
     expect(reportRangeLabel('2026-12-09', '2026-12-15'), isNot(contains('→')));
+  });
+
+  testWidgets('P23.05 pay card: counter first, VietQR on demand with the server amount, and no second transfer while one is being checked', (tester) async {
+    var reported = 0;
+    Future<void> pump(Map b, {double width = 390}) async { await tester.binding.setSurfaceSize(Size(width, 1000));
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: PayCard(booking: b, busy: false, onReport: () => reported++))))); await tester.pumpAndSettle(); }
+    final qr = {'bankName': 'Vietcombank', 'accountNumber': '0123456789', 'accountName': 'NGUYEN VAN DAT', 'amount': 300000, 'content': 'FLABCD2345', 'payload': '00020101021238TEST'};
+    await pump({'vietQr': null, 'transferReport': null, 'paymentSummary': {'outstanding': 300000}});
+    expect(find.text('VietQR'), findsNothing); expect(find.textContaining('tại quầy'), findsOneWidget);
+    await pump({'vietQr': qr, 'transferReport': null, 'paymentSummary': {'outstanding': 300000}});
+    expect(find.text('Tôi đã chuyển khoản'), findsNothing);
+    await tester.tap(find.text('VietQR')); await tester.pumpAndSettle();
+    expect(find.text('0123456789'), findsOneWidget); expect(find.text('FLABCD2345'), findsOneWidget); expect(find.text('300.000 ₫'), findsNWidgets(2), reason: 'still owed + amount to transfer');
+    await tester.ensureVisible(find.text('Tôi đã chuyển khoản')); await tester.tap(find.text('Tôi đã chuyển khoản')); expect(reported, 1);
+    await pump({'vietQr': qr, 'transferReport': {'at': '2027-03-01T03:00:00.000Z', 'amount': 300000}, 'paymentSummary': {'outstanding': 300000}}, width: 1000);
+    expect(find.text('Tôi đã chuyển khoản'), findsNothing); expect(find.textContaining('không cần chuyển lại'), findsOneWidget);
+    expect(transferContent('FL-abcd-2345'), 'FLABCD2345');
+    await tester.binding.setSurfaceSize(null);
   });
 }
