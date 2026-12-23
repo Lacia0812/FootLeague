@@ -19,8 +19,7 @@ mixin ApiPage<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   Future<void> run(Future<void> Function() action) async {
     if (mounted) setState(() { busy = true; notice = null; });
     try {
-      await auth.restore();
-      if (auth.user == null) { if (mounted) context.go('/login'); return; }
+      if (!await auth.requireUser()) { if (mounted) context.go('/login'); return; }
       await action();
     } on DioException catch (e) { if (mounted) setState(() { notice = apiMessage(e); }); }
     finally { if (mounted) setState(() { busy = false; }); }

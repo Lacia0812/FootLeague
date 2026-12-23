@@ -16,11 +16,17 @@ const accepted = { message: 'If eligible, an email will arrive shortly. Check yo
 @Controller('auth')
 export class AuthController {
   constructor(private readonly accounts: Accounts, private readonly sessions: Sessions, private readonly store: AuthStore, @Inject('CONFIG') private readonly config: AppConfig, private readonly assistantMemory: AssistantMemory, private readonly realtime: RealtimeService, private readonly google: GoogleSignIn) {}
-  private async check(req: Request): Promise<boolean> {
+  /**
+   * Two buckets per client address. Endpoints that take a password, an email or a mailed token stay at 60 a minute. Keeping an existing
+   * session alive (csrf/refresh/logout, twice per page load) needs a 256-bit secret, so guessing is hopeless: it gets a wider bucket, or a
+   * classroom behind one address would lock itself out (P23.11).
+   */
+  private async check(req: Request, session = false): Promise<boolean> {
     const origin = req.header('origin');
     if (origin && !this.config.origins.includes(origin)) throw new AuthError('CSRF_REJECTED', 'Origin not allowed', 403);
     if (!origin && (req.header('sec-fetch-site') || req.header('cookie'))) throw new AuthError('CSRF_REJECTED', 'Browser origin required', 403);
-    await this.store.limit(`ip:${req.ip ?? req.socket.remoteAddress}`, 60, 60);
+    const ip = req.ip ?? req.socket.remoteAddress;
+    if (session) await this.store.limit(`session-ip:${ip}`, 1200, 60); else await this.store.limit(`ip:${ip}`, 60, 60);
     return !!origin;
   }
   private cookie(req: Request): string {
@@ -59,7 +65,7 @@ export class AuthController {
   }
   @Post('refresh') @HttpCode(200)
   async refresh(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const web = await this.check(req); const input = object(body, web ? [] : ['refreshToken']);
+    const web = await this.check(req, true); const input = object(body, web ? [] : ['refreshToken']);
     const result = await this.sessions.refresh(web ? this.cookie(req) : string(input.refreshToken, 'refreshToken', 43, 43), web, req.header('x-csrf-token'));
     res.setHeader('Cache-Control', 'no-store');
     if (web) { this.setCookie(res, result.refreshToken); return { accessToken: result.accessToken, expiresIn: result.expiresIn }; }
@@ -67,12 +73,12 @@ export class AuthController {
   }
   @Post('csrf') @HttpCode(200)
   async csrf(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    if (!await this.check(req)) throw new AuthError('CSRF_REJECTED', 'Browser origin required', 403);
+    if (!await this.check(req, true)) throw new AuthError('CSRF_REJECTED', 'Browser origin required', 403);
     res.setHeader('Cache-Control', 'no-store'); return { csrfToken: await this.sessions.csrf(this.cookie(req)) };
   }
   @Post('logout') @HttpCode(200)
   async logout(@Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.check(req); const input = object(body, ['all']);
+    await this.check(req, true); const input = object(body, ['all']);
     if (input.all !== undefined && typeof input.all !== 'boolean') throw new AuthError('INVALID_INPUT', 'Invalid all flag', 400);
     const identity = await this.sessions.authenticate(req.header('authorization'));
     await this.sessions.logout(identity, input.all === true);

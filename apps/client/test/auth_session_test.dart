@@ -74,4 +74,20 @@ void main() {
     expect(auth.user?['id'], 'u1');
     expect(storage['footleague.refresh'], 'r2');
   });
+
+  // P23.11: pages used to send a signed-in person to the login page when the session could not be restored for a passing reason.
+  for (final (label, status) in [('offline', null), ('rate limited', 429), ('server error', 503)]) {
+    test('requireUser: $label is an error to show, not a sign-out', () async {
+      storage['footleague.refresh'] = 'r1'; api.refreshStatus = status;
+      await expectLater(auth.requireUser(), throwsA(isA<DioException>()));
+      expect(storage['footleague.refresh'], 'r1');
+      api.refreshStatus = 200;
+      expect(await auth.requireUser(), isTrue);
+    });
+  }
+  test('requireUser: a refused session means signed out', () async {
+    storage['footleague.refresh'] = 'r1'; api.refreshStatus = 401;
+    expect(await auth.requireUser(), isFalse);
+    expect(await auth.requireUser(), isFalse);
+  });
 }

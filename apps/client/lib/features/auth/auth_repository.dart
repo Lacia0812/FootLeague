@@ -62,12 +62,22 @@ class AuthRepository extends ChangeNotifier {
 
   Future<Map<String, dynamic>> post(String path, Map<String, dynamic> body) async =>
       Map<String, dynamic>.from((await dio.post(path, data: body)).data as Map);
+  Object? _restoreError;
+  /// For pages that need an account: true when signed in, false when really signed out. A transient failure (offline, 429, 5xx) is thrown
+  /// so the page says so; it must not look like a sign-out (P23.11).
+  Future<bool> requireUser() async {
+    await restore();
+    if (user != null) return true;
+    if (_restoreError case final Object error?) throw error;
+    return false;
+  }
   Future<void> restore() {
     if (_restored) return _restoring ?? Future<void>.value();
     _restored = true;
     return _restoring = () async {
+      _restoreError = null;
       try { await refresh(); await loadUser(); } on DioException catch (e) {
-        if (sessionRejected(e)) { await _clear(); } else { _restored = false; _restoring = null; } // transient: keep the stored session, try again on the next restore()
+        if (sessionRejected(e)) { await _clear(); } else { _restoreError = e; _restored = false; _restoring = null; } // transient: keep the stored session, try again on the next restore()
       }
     }();
   }
@@ -78,7 +88,7 @@ class AuthRepository extends ChangeNotifier {
     _access = result['accessToken'] as String;
     _csrf = result['csrfToken'] as String?;
     if (!kIsWeb) await _store.write(result['refreshToken'] as String);
-    _restored = true; _restoring = null;
+    _restored = true; _restoring = null; _restoreError = null;
     await loadUser();
   }
   Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() { _refreshing = null; });

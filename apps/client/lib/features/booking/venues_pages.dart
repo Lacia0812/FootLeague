@@ -280,8 +280,7 @@ class _VenueDetailPageState extends ConsumerState<VenueDetailPage> {
     final auth = ref.read(authRepositoryProvider);
     setState(() { _busy = true; _notice = null; });
     try {
-      await auth.restore();
-      if (auth.user == null) { if (mounted) context.go('/login'); return; }
+      if (!await auth.requireUser()) { if (mounted) context.go('/login'); return; }
       _idempotencyKey ??= newIdempotencyKey();
       if (_weekly) { await _series(auth, range, pitchId); return; }
       final r0 = await auth.dio.post('bookings', data: {

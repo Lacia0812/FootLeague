@@ -58,9 +58,11 @@ class _SeasonDetailPageState extends ConsumerState<SeasonDetailPage> {
   }
 
   Future<void> _follow(String? competitionId) async {
-    final auth = ref.read(authRepositoryProvider); await auth.restore();
-    if (!mounted) return; if (auth.user == null || competitionId == null) { context.go('/login'); return; }
-    try { await auth.dio.put('me/follows', data: {'competitionId': competitionId}); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã theo dõi giải này. Bạn sẽ nhận thông báo khi có kết quả chính thức.'))); }
+    final auth = ref.read(authRepositoryProvider);
+    try {
+      final signedIn = await auth.requireUser();
+      if (!mounted) return; if (!signedIn || competitionId == null) { context.go('/login'); return; }
+      await auth.dio.put('me/follows', data: {'competitionId': competitionId}); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã theo dõi giải này. Bạn sẽ nhận thông báo khi có kết quả chính thức.'))); }
     on DioException { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Không thể theo dõi lúc này. Vui lòng thử lại.'))); }
   }
   Future<void> _find() async {

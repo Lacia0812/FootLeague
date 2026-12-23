@@ -32,8 +32,7 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
   Future<void> _load() async {
     await _run(() async {
       final auth = ref.read(authRepositoryProvider);
-      await auth.restore();
-      if (auth.user == null) { if (mounted) context.go('/login'); return; }
+      if (!await auth.requireUser()) { if (mounted) context.go('/login'); return; }
       await auth.loadUser();
       _loadScopes(auth, (auth.user!['roles'] as List?) ?? const []);
       _sessions = (await auth.dio.get('me/sessions')).data as List;

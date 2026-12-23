@@ -30,6 +30,7 @@ String apiMessage(DioException error) {
     if (data['code'] == 'INVALID_RULES') return 'Điều lệ chưa hợp lệ với thể thức đã chọn${fieldText.isEmpty ? '.' : ':\n$fieldText'}';
     if (fieldText.isNotEmpty && const {'INVALID_INPUT', 'VALIDATION_FAILED', 'REQUEST_REJECTED', null}.contains(data['code'])) return 'Hãy kiểm tra lại:\n$fieldText';
     return switch (data['code']) {
+      'RATE_LIMITED' => 'Đang có quá nhiều yêu cầu cùng lúc. Vui lòng chờ một phút rồi thử lại.',
       'CSRF_REJECTED' => 'Phiên xác thực không còn hợp lệ. Vui lòng đăng nhập lại.',
       'INVALID_IMAGE' => 'Ảnh không đúng định dạng hoặc quá kích thước cho phép.',
       'USER_NOT_ACTIVE' => 'Tài khoản này hiện không hoạt động.',
@@ -227,8 +228,7 @@ class _ManageSeasonsPageState extends ConsumerState<ManageSeasonsPage> {
     final auth = ref.read(authRepositoryProvider);
     setState(() { _busy = true; _notice = null; });
     try {
-      await auth.restore();
-      if (auth.user == null) { if (mounted) context.go('/login'); return; }
+      if (!await auth.requireUser()) { if (mounted) context.go('/login'); return; }
       _seasons = (await auth.dio.get('me/seasons')).data as List;
       final scopes = (await auth.dio.get('me/competitions')).data as Map;
       _competitions = scopes['competitions'] as List; _organizations = scopes['organizations'] as List;
@@ -375,8 +375,7 @@ class _ManageSeasonPageState extends ConsumerState<ManageSeasonPage> {
     final auth = ref.read(authRepositoryProvider);
     setState(() { _busy = true; _notice = null; });
     try {
-      await auth.restore();
-      if (auth.user == null) { if (mounted) context.go('/login'); return; }
+      if (!await auth.requireUser()) { if (mounted) context.go('/login'); return; }
       await action();
     } on DioException catch (e) { if (mounted) setState(() { _notice = apiMessage(e); }); }
     on FormatException { if (mounted) setState(() { _notice = 'Điều lệ phải là JSON hợp lệ.'; }); }
